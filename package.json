@@ -1,0 +1,15 @@
+{
+  "name": "dragonandeagle-tools",
+  "private": true,
+  "type": "module",
+  "description": "《大江湖之蒼龍與白鳥》攻略網站的資料管線：抓原文、抓圖、簡轉繁。",
+  "scripts": {
+    "fetch": "node tools/fetch-sources.mjs",
+    "images": "node tools/download-images.mjs",
+    "convert": "node tools/convert-tc.mjs",
+    "pipeline": "npm run fetch && npm run images && npm run convert"
+  },
+  "devDependencies": {
+    "opencc-js": "^1.0.5"
+  }
+}

@@ -1,0 +1,27 @@
+@DragonAndEagle.Api_HostAddress = http://localhost:5231
+
+### 全部事件，依攻略建議的順序
+GET {{DragonAndEagle.Api_HostAddress}}/api/events
+Accept: application/json
+
+### 單一事件
+GET {{DragonAndEagle.Api_HostAddress}}/api/events/a01-30
+Accept: application/json
+
+### 道德時間軸
+GET {{DragonAndEagle.Api_HostAddress}}/api/morality
+Accept: application/json
+
+### 我現在該做什麼：第一周目、道德 8、破廟撿完古劍和選完武功
+POST {{DragonAndEagle.Api_HostAddress}}/api/plan
+Content-Type: application/json
+
+{
+  "playthrough": 1,
+  "origin": null,
+  "routes": [],
+  "stats": { "道德": 8, "輕功": 12 },
+  "completedEventIds": ["a01-01", "a01-02"]
+}
+
+###

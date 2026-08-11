@@ -1,0 +1,30 @@
+# .NET
+bin/
+obj/
+*.user
+*.suo
+.vs/
+
+# Node
+node_modules/
+dist/
+.vite/
+
+# 資料庫（本機開發用）
+*.db
+*.db-shm
+*.db-wal
+
+# 建置產物：Vue 會輸出到 Api/wwwroot，但圖片與 index 需保留
+src/DragonAndEagle.Api/wwwroot/assets/
+src/DragonAndEagle.Api/wwwroot/index.html
+
+# 環境設定（含 API 金鑰，絕不進版控）
+appsettings.Development.json
+appsettings.Local.json
+.env
+.env.local
+
+# OS
+Thumbs.db
+.DS_Store
