@@ -1,15 +1,42 @@
+using System.IO.Compression;
+using System.Text.Encodings.Web;
 using System.Text.Json.Serialization;
+using System.Text.Unicode;
 using DragonAndEagle.Api.Contracts;
 using DragonAndEagle.Api.Data;
 using DragonAndEagle.Api.Rules;
+using Microsoft.AspNetCore.ResponseCompression;
+using Microsoft.AspNetCore.StaticFiles;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddOpenApi();
 
-// 列舉走字串：前端拿到 "NewGamePlusOnly" 才看得懂，拿到 0 還要自己對表
 builder.Services.ConfigureHttpJsonOptions(options =>
-    options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+{
+    // 列舉走字串：前端拿到 "NewGamePlusOnly" 才看得懂，拿到 0 還要自己對表
+    options.SerializerOptions.Converters.Add(new JsonStringEnumConverter());
+
+    // 預設的編碼器會把中文寫成 \uXXXX，一個字三 bytes 變六 bytes——整份攻略幾乎都是中文，
+    // /api/plan 的回應會因此膨脹一倍以上。這個編碼器讓中文直接以 UTF-8 輸出，但仍然轉義
+    // < > & 那幾個字元，所以安全性沒有放寬。
+    options.SerializerOptions.Encoder = JavaScriptEncoder.Create(UnicodeRanges.All);
+});
+
+// 攻略資料是一大包中文 JSON，行動網路上差很多。圖片本來就壓過了，預設的 MIME 清單
+// 不含它們，剛好是要的。這站沒有登入、沒有 cookie、回應內容也不隨使用者變化，
+// 所以 HTTPS 下開壓縮沒有 BREACH 那類的疑慮。
+builder.Services.AddResponseCompression(options =>
+{
+    options.EnableForHttps = true;
+    options.Providers.Add<BrotliCompressionProvider>();
+    options.Providers.Add<GzipCompressionProvider>();
+});
+
+// 兩者的預設都是 Optimal，brotli 的 Optimal 是等級 11——慢得離譜，而免費方案每天只有
+// 60 分鐘 CPU 配額。Fastest 的壓縮率對這種重複性很高的 JSON 幾乎一樣好。
+builder.Services.Configure<BrotliCompressionProviderOptions>(o => o.Level = CompressionLevel.Fastest);
+builder.Services.Configure<GzipCompressionProviderOptions>(o => o.Level = CompressionLevel.Fastest);
 
 builder.Services.AddSingleton(sp =>
 {
@@ -41,9 +68,14 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi();
 }
 
+// 正式站在 App Service 的反向代理後面，TLS 是那一層終止的，這裡看到的通訊協定會是 http。
+// 應用程式設定 ASPNETCORE_FORWARDEDHEADERS_ENABLED=true 讓 X-Forwarded-Proto 被讀進來，
+// 否則下面這行會把已經是 https 的請求一轉再轉。
 app.UseHttpsRedirection();
+
+app.UseResponseCompression();
 app.UseDefaultFiles();
-app.UseStaticFiles();
+app.UseStaticFiles(new StaticFileOptions { OnPrepareResponse = CacheStaticFile });
 
 app.MapGet("/api/events", (GuideDataset data) => data.InOrder)
     .WithName("GetEvents");
@@ -100,12 +132,44 @@ app.MapPost("/api/plan", (
 
 // 前端是 SPA：直接開 /articles/1 或在那頁按重新整理時，後端沒有這條路由，
 // 要把 index.html 送回去讓 vue-router 自己接手。
-app.MapFallbackToFile("index.html");
+//
+// 它必須是唯一一個不快取的東西：裡面寫著這一版 /assets 的檔名，被快取住的話，補完新
+// 文章重新部署之後，回頭的人會拿到舊 index.html 指向已經不存在的 js。
+app.MapFallbackToFile("index.html", new StaticFileOptions
+{
+    OnPrepareResponse = context => context.Context.Response.Headers.CacheControl = "no-cache",
+});
 
 // 但 /api 底下不能落到上面那行，不然打錯的路徑會拿到一頁 HTML 而不是 404
 app.MapFallback("/api/{*rest}", () => Results.NotFound());
 
 app.Run();
+
+// 靜態檔案的快取原則。
+//
+// 圖片佔了整站 85 MB 裡的絕大部分，預設只有 ETag——每張圖每次都還是要來問一次，
+// 一篇原文最多 68 張，手機上光是問就要等。兩種檔案的條件不一樣，所以分開處理。
+static void CacheStaticFile(StaticFileResponseContext context)
+{
+    var path = context.Context.Request.Path;
+
+    var cacheControl = path switch
+    {
+        // vite 產的檔名帶內容雜湊，內容改了檔名就會改，可以讓瀏覽器永遠不用再問
+        _ when path.StartsWithSegments("/assets") => "public,max-age=31536000,immutable",
+
+        // 截圖的檔名是固定編號（img/01/001.jpg），哪天重抓原文有可能同名不同內容，
+        // 所以只給一週而不是永久
+        _ when path.StartsWithSegments("/img") => "public,max-age=604800",
+
+        _ => null,
+    };
+
+    if (cacheControl is not null)
+    {
+        context.Context.Response.Headers.CacheControl = cacheControl;
+    }
+}
 
 /// <summary>讓測試專案能用 <c>WebApplicationFactory</c> 把整個站叫起來。</summary>
 public partial class Program;

@@ -1,0 +1,68 @@
+name: 部署到 Azure
+
+# 前端測試、後端測試、資料驗證都在這裡跑。任何一關紅了就不部署——攻略資料的驗證器
+# 是在應用程式啟動時擋錯字的，讓它在 CI 擋比在正式站上炸好。
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  # OIDC 換 Azure AD token 一定要這個；沒有它 azure/login 會拿不到 GitHub 的身分 token
+  id-token: write
+  contents: read
+
+env:
+  AZURE_WEBAPP_NAME: dae-walkthrough
+  SITE_URL: https://dae-walkthrough-eyhjb3cyh7h9gcgf.eastasia-01.azurewebsites.net
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: src/DragonAndEagle.Web/package-lock.json
+
+      - run: npm ci --prefix src/DragonAndEagle.Web
+
+      - name: 前端測試
+        run: npm --prefix src/DragonAndEagle.Web run test
+
+      # 輸出到 src/DragonAndEagle.Api/wwwroot。vite 設了 emptyOutDir: false，所以版控裡那
+      # 1,121 張截圖不會被這一步清掉——順序不能跟下面的 publish 對調。
+      - name: 建前端
+        run: npm --prefix src/DragonAndEagle.Web run build
+
+      # 要在建完前端之後：其中一個測試會確認 index.html 送得出 no-cache
+      - name: 後端測試
+        run: dotnet test DragonAndEagle.slnx --nologo
+
+      - name: 發佈
+        run: dotnet publish src/DragonAndEagle.Api -c Release -o publish
+
+      # 短命 token，不是長期密碼。三個 ID 是識別碼不是機密，所以放 Variables 讓記錄看得到
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - uses: azure/webapps-deploy@v3
+        with:
+          app-name: ${{ env.AZURE_WEBAPP_NAME }}
+          package: publish
+
+      # F1 沒有 Always On，部署後這一次冷啟動要幾十秒，所以重試。這步紅了就代表站根本
+      # 沒起來，不必等人手動去點——失敗原因去 Web App 的「記錄資料流」看。
+      - name: 冒煙測試
+        run: curl --fail --show-error --retry 10 --retry-all-errors --retry-delay 15 "$SITE_URL/api/vocabulary"
