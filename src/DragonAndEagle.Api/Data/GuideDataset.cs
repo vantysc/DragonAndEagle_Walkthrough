@@ -12,9 +12,10 @@ namespace DragonAndEagle.Api.Data;
 /// </remarks>
 public sealed record GuideDataset(
     IReadOnlyList<GuideEvent> Events,
-    IReadOnlyList<MoralityCheckpoint> MoralityCheckpoints)
+    IReadOnlyList<MoralityCheckpoint> MoralityCheckpoints,
+    GuideVocabulary Vocabulary)
 {
-    public static readonly GuideDataset Empty = new([], []);
+    public static readonly GuideDataset Empty = new([], [], GuideVocabulary.Empty);
 
     /// <summary>依攻略建議的執行順序排好的事件。</summary>
     public IReadOnlyList<GuideEvent> InOrder => field ??= [.. Events.OrderBy(e => e.Order)];

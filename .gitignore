@@ -15,9 +15,11 @@ dist/
 *.db-shm
 *.db-wal
 
-# 建置產物：Vue 會輸出到 Api/wwwroot，但圖片與 index 需保留
+# 建置產物：Vue 會輸出到 Api/wwwroot，只有 wwwroot/img 那 1,100 張截圖要進版控。
+# favicon 的正本在 Web/public，這裡的是 vite 複製過來的。
 src/DragonAndEagle.Api/wwwroot/assets/
 src/DragonAndEagle.Api/wwwroot/index.html
+src/DragonAndEagle.Api/wwwroot/favicon.svg
 
 # 環境設定（含 API 金鑰，絕不進版控）
 appsettings.Development.json

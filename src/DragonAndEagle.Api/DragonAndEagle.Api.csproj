@@ -26,4 +26,13 @@
     <Content Include="Data\*.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <!-- 繁體原文的正本在 sources/tc（管線的輸出），這裡只連結過來複製一份到輸出目錄，
+       不在 repo 裡多存一份。因為專案目錄底下沒有這些檔案，讀取端要用輸出目錄而不是
+       ContentRoot 去找——那是 dev、測試、發布三種情況下都一致的位置。 -->
+  <ItemGroup>
+    <Content Include="..\..\sources\tc\*.md"
+             Link="Articles\%(Filename)%(Extension)"
+             CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

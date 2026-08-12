@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
 using DragonAndEagle.Api.Contracts;
 using DragonAndEagle.Api.Data;
 using DragonAndEagle.Api.Models;
@@ -29,6 +30,12 @@ public class ShippedGuideDataTests
         Converters = { new JsonStringEnumConverter() },
     };
 
+    /// <summary>任何 HTML 標記的開頭；中文與「道德&lt;5」這種比較式不會命中。</summary>
+    private static readonly Regex HtmlTag = new("<[a-zA-Z/!]", RegexOptions.Compiled);
+
+    private static readonly Regex MarkdownHeading =
+        new("^#{1,6} ", RegexOptions.Multiline | RegexOptions.Compiled);
+
     private WebApplicationFactory<Program> _factory = null!;
 
     [OneTimeSetUp]
@@ -39,6 +46,12 @@ public class ShippedGuideDataTests
     public void TearDown() => _factory.Dispose();
 
     private GuideDataset Dataset => _factory.Services.GetRequiredService<GuideDataset>();
+
+    private IEnumerable<Article> AllArticles()
+    {
+        var library = _factory.Services.GetRequiredService<ArticleLibrary>();
+        return library.Summaries.Select(s => library.Find(s.Number)!);
+    }
 
     [Test]
     public void 出貨的攻略資料通過驗證_含圖片路徑()
@@ -53,14 +66,141 @@ public class ShippedGuideDataTests
     [Test]
     public void 荊襄的事件都讀進來了()
     {
-        var jingxiang = Dataset.Events.Where(e => e.Region == "荊襄").ToList();
+        // 反過來只看地區是不準的：攻略後面會折返回三鬥坪（荊襄），那筆出自第 2 篇。
+        var article01 = Dataset.Events.Where(e => e.Article == 1).ToList();
 
         Assert.Multiple(() =>
         {
-            Assert.That(jingxiang, Is.Not.Empty);
-            Assert.That(jingxiang, Has.All.Matches<GuideEvent>(e => e.Article == 1));
-            Assert.That(jingxiang.Select(e => e.Id), Is.Unique);
+            Assert.That(article01, Is.Not.Empty);
+            Assert.That(article01, Has.All.Matches<GuideEvent>(e => e.Region == "荊襄"));
+            Assert.That(Dataset.Events.Select(e => e.Id), Is.Unique);
         });
+    }
+
+    [Test]
+    public void 第_0_到_5_篇的事件都在()
+    {
+        // Phase 1 的結構化資料範圍：序章、荊襄、三主城、前期隊友、江東
+        var byArticle = Dataset.Events
+            .GroupBy(e => e.Article)
+            .ToDictionary(g => g.Key, g => g.Count());
+
+        Assert.Multiple(() =>
+        {
+            foreach (var article in Enumerable.Range(0, 6))
+            {
+                Assert.That(
+                    byArticle.GetValueOrDefault(article),
+                    Is.GreaterThan(0),
+                    $"第 {article} 篇的事件沒讀進來");
+            }
+        });
+    }
+
+    [Test]
+    public void 每篇事件的順序不會跟別篇交錯()
+    {
+        // 攻略是照著走的，第 3 篇的事全部排在第 4 篇之前。謄寫時 order 打錯很容易在這裡
+        // 變成兩篇交錯，玩家的待辦清單就會前後跳。
+        var spans = Dataset.Events
+            .GroupBy(e => e.Article)
+            .Select(g => new { Article = g.Key, First = g.Min(e => e.Order), Last = g.Max(e => e.Order) })
+            .OrderBy(s => s.Article)
+            .ToList();
+
+        Assert.Multiple(() =>
+        {
+            foreach (var (earlier, later) in spans.Zip(spans.Skip(1)))
+            {
+                Assert.That(
+                    later.First,
+                    Is.GreaterThan(earlier.Last),
+                    $"第 {later.Article} 篇的 order 跟第 {earlier.Article} 篇疊到了");
+            }
+        });
+    }
+
+    [Test]
+    public void 需要壓低道德的事件都排在低道德期結束之前()
+    {
+        // 整條攻略的骨幹：先壓道德掃黑店，再一路把道德衝上去，而且回不了頭。要求道德 ≤5 的
+        // 事件一旦被謄寫到這個檢查點之後，玩家照著走就會發現黑店已經關了。
+        //
+        // 反過來的方向不成立，別加：攻略會在路過時先提「這個要道德 10，後面再回來」，
+        // 所以高門檻的事件本來就會出現在低道德期中間（例如 a02-09 的李大路）。
+        var pivot = Dataset.MoralityCheckpoints.Single(c => c.Id == "m03-低道德期結束");
+
+        var stragglers = Dataset.Events
+            .Where(e => e.Order > pivot.Order && RequiresMoralityAtMost(e, 5))
+            .Select(e => e.Id)
+            .ToList();
+
+        Assert.That(stragglers, Is.Empty, () => $"這些事件排在提升道德之後就做不到了：{string.Join("、", stragglers)}");
+    }
+
+    private static bool RequiresMoralityAtMost(GuideEvent guideEvent, int value) =>
+        guideEvent.Requires
+            .Select(Requirement.Parse)
+            .Any(r => r.Stat == StatNames.Morality
+                && r.Operator is RequirementOperator.AtMost or RequirementOperator.LessThan
+                && r.Value <= value);
+
+    [Test]
+    public void 孫姑與北孤線在資料裡是互斥的()
+    {
+        // 幽谷那個三選一是第一個真正的分岔：廚娘劍法跟孫姑一趟只拿得到一邊。
+        var fork = Dataset.Events.Single(e => e.Id == "a05-59");
+        var sunGu = fork.Choices.Single(c => c.Unlocks.Contains("孫姑入隊"));
+        var beiGu = fork.Choices.Single(c => c.Unlocks.Contains("廚娘劍法"));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(sunGu.Locks, Does.Contain("廚娘劍法"));
+            Assert.That(beiGu.Locks, Does.Contain("孫姑入隊"));
+            Assert.That(fork.Missable, Is.True);
+        });
+    }
+
+    [Test]
+    public void 江湖線與羽衣線的分歧真的選得出路線()
+    {
+        // 這個岔路本來只寫在 locks/unlocks 的自由字串裡，RouteFilter 讀的卻是 Routes，
+        // 兩邊從來沒接上。route 欄位就是那條線，斷了就等於整個路線過濾又變回死的。
+        var fork = Dataset.Events.Single(e => e.Id == "a01-42");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(fork.Choices.Select(c => c.Route), Is.EquivalentTo(new[] { "江湖線", "羽衣線" }));
+            Assert.That(Dataset.Vocabulary.Routes, Is.SupersetOf(new[] { "江湖線", "羽衣線" }));
+            Assert.That(Dataset.Vocabulary.Origins, Is.Not.Empty);
+        });
+    }
+
+    [Test]
+    public void 選了勒索就進不去的密室_指的是真的那兩件事()
+    {
+        // 原本寫成 locks:["蒼雲莊密室"]——一串誰也對不上的中文字。現在指的是事件 id，
+        // 哪天那兩筆改了 id 或被刪掉，驗證器就會擋下來。
+        var extort = Dataset.Events
+            .Single(e => e.Id == "a05-52")
+            .Choices.Single(c => c.LocksEvents.Count > 0);
+
+        Assert.That(extort.LocksEvents, Is.EquivalentTo(new[] { "a05-55", "a05-56" }));
+        Assert.That(
+            extort.LocksEvents.Select(id => Dataset.FindEvent(id)?.Title),
+            Has.All.Contains("密"));
+    }
+
+    [Test]
+    public void 建角色的決策排在所有地區事件之前()
+    {
+        // 出身與初始特性選完才會進破廟，順序不能亂
+        var firstRegionEvent = Dataset.InOrder.First(e => e.Article > 0);
+        var creation = Dataset.Events.Where(e => e.Article == 0);
+
+        Assert.That(
+            creation,
+            Has.All.Matches<GuideEvent>(e => e.Order < firstRegionEvent.Order));
     }
 
     [Test]
@@ -88,6 +228,9 @@ public class ShippedGuideDataTests
             Assert.That(
                 checkpoints.Select(c => Requirement.Parse(c.Target).Stat),
                 Has.All.EqualTo(StatNames.Morality));
+
+            // 時間軸是照這個順序畫的，檢查點插錯位置就會指錯下一步
+            Assert.That(checkpoints.Select(c => c.Order), Is.Ordered);
         });
     }
 
@@ -108,6 +251,85 @@ public class ShippedGuideDataTests
         var client = _factory.CreateClient();
 
         var response = await client.GetAsync("/api/events/沒這個事件");
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+    }
+
+    [Test]
+    public async Task 二十二篇繁體原文都送得出來()
+    {
+        var client = _factory.CreateClient();
+
+        var articles = await client.GetFromJsonAsync<List<ArticleSummary>>("/api/articles", Json);
+
+        Assert.That(articles, Is.Not.Null);
+        Assert.Multiple(() =>
+        {
+            Assert.That(articles!.Select(a => a.Number), Is.EqualTo(Enumerable.Range(0, 22)));
+            Assert.That(articles, Has.All.Matches<ArticleSummary>(a => !string.IsNullOrWhiteSpace(a.Title)));
+        });
+    }
+
+    [Test]
+    public async Task 單篇原文_含正文與來源連結()
+    {
+        var client = _factory.CreateClient();
+
+        var article = await client.GetFromJsonAsync<Article>("/api/articles/1", Json);
+
+        Assert.That(article, Is.Not.Null);
+        Assert.Multiple(() =>
+        {
+            Assert.That(article!.Body, Is.Not.Empty);
+            Assert.That(article.Body, Does.Not.StartWith("---"), "正文不該還帶著 frontmatter");
+            Assert.That(article.Body, Does.Contain("img/01/"));
+            Assert.That(article.SourceUrl, Does.StartWith("https://"));
+        });
+    }
+
+    [Test]
+    public void 原文正文是純_markdown_沒有夾帶_html()
+    {
+        // 前端拿 v-html 把正文直接渲染出去，中間沒有再過一層淨化。前提是原文只有純文字，
+        // 這個測試就是那個前提：哪天重抓夾進 <script>，先在這裡紅，而不是在使用者的瀏覽器裡。
+        var offenders = AllArticles()
+            .Where(a => HtmlTag.IsMatch(a.Body))
+            .Select(a => a.Number)
+            .ToList();
+
+        Assert.That(offenders, Is.Empty, () => $"第 {string.Join("、", offenders)} 篇夾了 HTML");
+    }
+
+    [Test]
+    public void 原文正文沒有自己的_markdown_標題()
+    {
+        // 前端把「~襄陽城」換成 h2，再照出現順序配錨點 id。原文自己冒出標題會把順序錯開，
+        // 地點跳轉就會跳到別的段落去。
+        var offenders = AllArticles()
+            .Where(a => MarkdownHeading.IsMatch(a.Body))
+            .Select(a => a.Number)
+            .ToList();
+
+        Assert.That(offenders, Is.Empty, () => $"第 {string.Join("、", offenders)} 篇有 markdown 標題");
+    }
+
+    [Test]
+    public async Task 打錯的_api_路徑_回傳_404_而不是首頁()
+    {
+        // SPA 的 fallback 會把認不得的路徑換成 index.html，/api 底下不該落進去
+        var client = _factory.CreateClient();
+
+        var response = await client.GetAsync("/api/沒這個東西");
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+    }
+
+    [Test]
+    public async Task 沒有這篇原文_回傳_404()
+    {
+        var client = _factory.CreateClient();
+
+        var response = await client.GetAsync("/api/articles/99");
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
     }
@@ -153,6 +375,53 @@ public class ShippedGuideDataTests
             var checkpoint = plan.Morality.Checkpoints.First(c => c.Checkpoint.Id == "m01-襄陽進城");
             Assert.That(checkpoint.Direction, Is.EqualTo(MoralityDirection.NeedsLower));
             Assert.That(checkpoint.Gap, Is.EqualTo(3));
+        });
+    }
+
+    [Test]
+    public async Task 計畫的_JSON_欄位名稱跟前端手抄的那份型別對得上()
+    {
+        // 前端 api/plan.ts 是照著 C# 手抄的，沒有 codegen。上面那幾個測試都是反序列化
+        // 回 C# 型別，所以就算欄位名或大小寫變了也照樣綠——真正在線上壞掉的是瀏覽器。
+        // 這裡直接看原始 JSON：改欄位名、把 IsMet 標成 JsonIgnore、拔掉字串列舉，都要在這裡紅。
+        var client = _factory.CreateClient();
+        var request = new PlayerStateRequest
+        {
+            Playthrough = 1,
+            // 挑一個帶條件的事件進來，才生得出 requirements.checks
+            Stats = { ["道德"] = 8 },
+        };
+
+        var response = await client.PostAsJsonAsync("/api/plan", request, Json);
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var root = json.RootElement;
+
+        Assert.Multiple(() =>
+        {
+            foreach (var name in (string[])["position", "upcoming", "excluded", "missables", "morality"])
+            {
+                Assert.That(root.TryGetProperty(name, out _), Is.True, $"少了 {name}");
+            }
+
+            Assert.That(root.GetProperty("missables").TryGetProperty("pendingInRegion", out _), Is.True);
+            Assert.That(root.GetProperty("morality").TryGetProperty("currentMorality", out _), Is.True);
+
+            // IsMet 與 Blocking 是唯讀計算屬性，前端整個「還差什麼」都靠它們
+            var outcome = root.GetProperty("upcoming")[0].GetProperty("requirements");
+            Assert.That(outcome.TryGetProperty("isMet", out _), Is.True);
+            Assert.That(outcome.TryGetProperty("blocking", out _), Is.True);
+
+            // 列舉走字串：前端比對的是 'Unmet' 這種值，不是 0
+            var check = root.GetProperty("upcoming")
+                .EnumerateArray()
+                .SelectMany(p => p.GetProperty("requirements").GetProperty("checks").EnumerateArray())
+                .First();
+
+            Assert.That(check.GetProperty("status").ValueKind, Is.EqualTo(JsonValueKind.String));
+            Assert.That(
+                check.GetProperty("requirement").GetProperty("operator").ValueKind,
+                Is.EqualTo(JsonValueKind.String));
+            Assert.That(check.GetProperty("message").GetString(), Is.Not.Empty);
         });
     }
 

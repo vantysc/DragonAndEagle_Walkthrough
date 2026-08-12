@@ -30,6 +30,9 @@ public static class GuideDataValidator
         List<string> problems = [];
 
         ValidateEvents(dataset.Events, imageRoot, problems);
+        ValidateVocabulary(dataset.Events, dataset.Vocabulary, problems);
+        ValidateReferences(dataset.Events, problems);
+        ValidateRouteOrder(dataset.Events, problems);
         ValidateCheckpoints(dataset.MoralityCheckpoints, problems);
 
         return problems;
@@ -82,6 +85,90 @@ public static class GuideDataValidator
             {
                 var path = Path.Combine(imageRoot, image.Replace('/', Path.DirectorySeparatorChar));
                 if (!File.Exists(path)) problems.Add($"事件「{e.Id}」的圖片「{image}」不存在");
+            }
+        }
+    }
+
+    /// <summary>路線名與出身名只能用 <c>vocabulary.json</c> 列過的，擋錯字。</summary>
+    private static void ValidateVocabulary(
+        IReadOnlyList<GuideEvent> events, GuideVocabulary vocabulary, List<string> problems)
+    {
+        const string file = GuideDataLoader.VocabularyFileName;
+
+        foreach (var e in events)
+        {
+            foreach (var route in e.Routes.Where(r => !vocabulary.Routes.Contains(r)))
+            {
+                problems.Add($"事件「{e.Id}」標成路線「{route}」專屬，但 {file} 沒有這條路線");
+            }
+
+            if (e.OriginExclusive is { } origin && !vocabulary.Origins.Contains(origin))
+            {
+                problems.Add($"事件「{e.Id}」限定出身「{origin}」，但 {file} 沒有這個出身");
+            }
+
+            foreach (var c in e.Choices)
+            {
+                if (c.Route is { } picked && !vocabulary.Routes.Contains(picked))
+                {
+                    problems.Add($"事件「{e.Id}」的選項「{c.Text}」走上路線「{picked}」，但 {file} 沒有這條路線");
+                }
+            }
+        }
+    }
+
+    /// <summary>選項說會鎖掉的東西，另一頭真的存在嗎。</summary>
+    private static void ValidateReferences(IReadOnlyList<GuideEvent> events, List<string> problems)
+    {
+        var ids = events.Select(e => e.Id).ToHashSet();
+
+        // 取得物是開放集合，沒有清單可對，只能拿「有沒有人給得到」當唯一線索。
+        // 兩邊都是手打的中文字，錯字必然只出現在其中一邊，所以這個對照抓得到。
+        var obtainable = events.SelectMany(e => e.Choices).SelectMany(c => c.Unlocks).ToHashSet();
+
+        foreach (var e in events)
+        {
+            foreach (var c in e.Choices)
+            {
+                foreach (var locked in c.LocksEvents.Where(id => !ids.Contains(id)))
+                {
+                    problems.Add($"事件「{e.Id}」的選項「{c.Text}」說會鎖掉事件「{locked}」，但沒有這個事件");
+                }
+
+                foreach (var lost in c.Locks.Where(l => !obtainable.Contains(l)))
+                {
+                    problems.Add($"事件「{e.Id}」的選項「{c.Text}」鎖掉「{lost}」，但沒有任何選項給得到它——多半是兩邊其中一邊打錯字");
+                }
+            }
+        }
+    }
+
+    /// <summary>路線專屬的事件不能排在決定那條路線的分歧之前。</summary>
+    /// <remarks>
+    /// <c>RouteFilter</c> 只看事件的 <c>Routes</c>：專屬事件排在分歧前面，代表玩家還沒選路線，
+    /// 那筆就已經依「目前勾了哪條路線」被列進待辦或被濾掉了，兩種都是錯的。
+    ///
+    /// 找不到對應分歧時放行——謄寫是一篇一篇來的，路線專屬的事件可能先進資料，決定它的
+    /// 那個分歧還在後面幾篇。名字有沒有打錯由 <see cref="ValidateVocabulary"/> 管。
+    /// </remarks>
+    private static void ValidateRouteOrder(IReadOnlyList<GuideEvent> events, List<string> problems)
+    {
+        var decidedAt = events
+            .SelectMany(e => e.Choices.Select(c => (c.Route, e.Order)))
+            .Where(x => x.Route is not null)
+            .GroupBy(x => x.Route!)
+            .ToDictionary(g => g.Key, g => g.Min(x => x.Order));
+
+        foreach (var e in events)
+        {
+            foreach (var route in e.Routes)
+            {
+                if (decidedAt.TryGetValue(route, out var fork) && e.Order <= fork)
+                {
+                    problems.Add(
+                        $"事件「{e.Id}」（順序 {e.Order}）標成「{route}」專屬，"
+                        + $"卻排在選出這條路線的分歧（順序 {fork}）之前");
+                }
             }
         }
     }

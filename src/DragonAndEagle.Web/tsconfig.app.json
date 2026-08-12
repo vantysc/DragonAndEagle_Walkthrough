@@ -5,6 +5,12 @@
     "types": ["vite/client"],
     "allowArbitraryExtensions": true,
 
+    /* 對應 vite.config.ts 的 alias，兩邊要一起改。
+       TS 6 起 baseUrl 已棄用，paths 直接以本檔位置為基準。 */
+    "paths": {
+      "@/*": ["./src/*"]
+    },
+
     /* Linting */
     "noUnusedLocals": true,
     "noUnusedParameters": true,

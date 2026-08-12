@@ -1,0 +1,390 @@
+import { flushPromises } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { GuideEvent, PlanResponse, PlayerStateRequest, Vocabulary } from '@/api/plan'
+import { SAVE_KEY, useProgressStore } from './progress'
+
+function anEvent(over: Partial<GuideEvent> = {}): GuideEvent {
+  return {
+    id: 'a01-01',
+    article: 1,
+    region: '荊襄',
+    location: '襄陽城',
+    title: '進城遇官兵',
+    order: 70,
+    requires: [],
+    choices: [],
+    moralityAfter: null,
+    warning: null,
+    note: null,
+    missable: false,
+    routes: [],
+    requiresNewGamePlus: false,
+    originExclusive: null,
+    images: [],
+    ...over,
+  }
+}
+
+function aPlan(over: Partial<PlanResponse> = {}): PlanResponse {
+  return {
+    position: { order: 0, region: '' },
+    upcoming: [],
+    excluded: [],
+    missables: { overdue: [], pendingInRegion: [] },
+    morality: { currentMorality: null, checkpoints: [], next: null },
+    ...over,
+  }
+}
+
+const aVocabulary = (over: Partial<Vocabulary> = {}): Vocabulary => ({
+  routes: [],
+  origins: [],
+  ...over,
+})
+
+const fetchMock = vi.fn()
+
+/** 兩支端點：計畫是 POST，詞彙表是 GET。測試裡用方法分就夠了。 */
+function serve(plan: PlanResponse = aPlan(), vocabulary: Vocabulary = aVocabulary()): void {
+  fetchMock.mockImplementation((_url: unknown, init?: { method?: string }) =>
+    Promise.resolve({
+      ok: true,
+      json: async () => (init?.method === 'POST' ? plan : vocabulary),
+    }),
+  )
+}
+
+/** 讓下一次（且只有下一次）問計畫失敗。詞彙表照常回，免得測到的是別的東西。 */
+function failNextPlan(status: number): void {
+  const ok = fetchMock.getMockImplementation()!
+  let failed = false
+
+  fetchMock.mockImplementation((url: unknown, init?: { method?: string }) => {
+    if (init?.method === 'POST' && !failed) {
+      failed = true
+      return Promise.resolve({ ok: false, status })
+    }
+    return ok(url, init)
+  })
+}
+
+const planCalls = () => fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST')
+
+/** 最後一次送去 /api/plan 的內容。整個 store 的重點就是這包東西對不對。 */
+function lastRequest(): PlayerStateRequest {
+  const [, init] = planCalls().at(-1) ?? []
+  return JSON.parse(init.body)
+}
+
+beforeEach(() => {
+  localStorage.clear()
+  setActivePinia(createPinia())
+  fetchMock.mockReset()
+  serve()
+  vi.stubGlobal('fetch', fetchMock)
+})
+
+afterEach(() => vi.unstubAllGlobals())
+
+describe('進度存檔', () => {
+  it('沒填過任何東西也問得出計畫', async () => {
+    const store = useProgressStore()
+
+    await store.load()
+
+    expect(planCalls()).toHaveLength(1)
+    expect(lastRequest()).toEqual({
+      playthrough: 1,
+      origin: null,
+      routes: [],
+      stats: {},
+      completedEventIds: [],
+    })
+  })
+
+  it('勾一件事就自動重新規劃', async () => {
+    const store = useProgressStore()
+    await store.load()
+
+    store.toggleCompleted(anEvent({ id: 'a01-05' }))
+    await flushPromises()
+
+    expect(lastRequest().completedEventIds).toEqual(['a01-05'])
+  })
+
+  it('再勾一次就取消', async () => {
+    const store = useProgressStore()
+    const event = anEvent({ id: 'a01-05' })
+
+    store.toggleCompleted(event)
+    expect(store.isCompleted('a01-05')).toBe(true)
+
+    store.toggleCompleted(event)
+    expect(store.isCompleted('a01-05')).toBe(false)
+  })
+
+  it('已完成清單自己記著標題，取消勾選不必再查一次事件', () => {
+    const store = useProgressStore()
+
+    store.toggleCompleted(anEvent({ id: 'a01-05', title: '破廟錢箱', order: 120 }))
+
+    expect(store.completed).toEqual([{ id: 'a01-05', title: '破廟錢箱', order: 120 }])
+  })
+
+  it('已完成的照攻略順序倒著排，最近做的在最前面', () => {
+    const store = useProgressStore()
+
+    store.toggleCompleted(anEvent({ id: 'a01-01', order: 70 }))
+    store.toggleCompleted(anEvent({ id: 'a01-09', order: 260 }))
+    store.toggleCompleted(anEvent({ id: 'a01-04', order: 110 }))
+
+    expect(store.completed.map((c) => c.id)).toEqual(['a01-09', 'a01-04', 'a01-01'])
+  })
+
+  it('沒填的屬性不會送出去——後端把「沒填」跟「是 0」分得很開', async () => {
+    const store = useProgressStore()
+
+    store.setStat('道德', 5)
+    await store.load()
+
+    expect(lastRequest().stats).toEqual({ 道德: 5 })
+  })
+
+  it('但真的填 0 就要送 0', async () => {
+    const store = useProgressStore()
+
+    store.setStat('輕功', 0)
+    await store.load()
+
+    expect(lastRequest().stats).toEqual({ 輕功: 0 })
+  })
+
+  it('把屬性清空等於沒填過', async () => {
+    const store = useProgressStore()
+    store.setStat('輕功', 30)
+
+    store.setStat('輕功', undefined)
+    await store.load()
+
+    expect(lastRequest().stats).toEqual({})
+  })
+
+  it('路線可以選也可以退掉', async () => {
+    const store = useProgressStore()
+
+    store.toggleRoute('江湖線')
+    store.toggleRoute('羽衣線')
+    store.toggleRoute('江湖線')
+    await store.load()
+
+    expect(lastRequest().routes).toEqual(['羽衣線'])
+  })
+
+  it('關掉分頁再回來，進度還在', async () => {
+    const first = useProgressStore()
+    first.setPlaythrough(2)
+    first.setOrigin('少室山孤兒')
+    first.setStat('道德', 5)
+    first.toggleRoute('江湖線')
+    first.toggleCompleted(anEvent({ id: 'a01-05' }))
+    await flushPromises()
+
+    setActivePinia(createPinia())
+    const reopened = useProgressStore()
+    await reopened.load()
+
+    expect(lastRequest()).toEqual({
+      playthrough: 2,
+      origin: '少室山孤兒',
+      routes: ['江湖線'],
+      stats: { 道德: 5 },
+      completedEventIds: ['a01-05'],
+    })
+  })
+
+  it('存檔壞掉就當作新開一局，不要整頁掛掉', async () => {
+    localStorage.setItem(SAVE_KEY, '{ 這不是 JSON')
+
+    const store = useProgressStore()
+    await store.load()
+
+    expect(store.error).toBeUndefined()
+    expect(lastRequest().completedEventIds).toEqual([])
+  })
+
+  it('存檔少了欄位也照樣開得起來', async () => {
+    localStorage.setItem(SAVE_KEY, JSON.stringify({ playthrough: 3 }))
+
+    const store = useProgressStore()
+    await store.load()
+
+    expect(lastRequest()).toEqual({
+      playthrough: 3,
+      origin: null,
+      routes: [],
+      stats: {},
+      completedEventIds: [],
+    })
+  })
+
+  it('重來一局會把存檔清乾淨', async () => {
+    const store = useProgressStore()
+    store.setStat('道德', 5)
+    store.toggleCompleted(anEvent())
+    await flushPromises()
+
+    store.reset()
+    await flushPromises()
+
+    expect(lastRequest()).toEqual({
+      playthrough: 1,
+      origin: null,
+      routes: [],
+      stats: {},
+      completedEventIds: [],
+    })
+  })
+
+  it('連續改好幾個欄位只會打一次 API', async () => {
+    const store = useProgressStore()
+    await store.load()
+    fetchMock.mockClear()
+
+    store.setStat('道德', 5)
+    store.setStat('輕功', 30)
+    store.toggleRoute('江湖線')
+    await flushPromises()
+
+    expect(planCalls()).toHaveLength(1)
+  })
+
+  it('抓失敗會記下原因，改個欄位就會再試一次', async () => {
+    failNextPlan(500)
+    const store = useProgressStore()
+
+    await store.load()
+    expect(store.error).toContain('500')
+
+    store.setStat('道德', 5)
+    await flushPromises()
+
+    expect(store.error).toBeUndefined()
+    expect(store.plan).toBeDefined()
+  })
+
+  it('要填的屬性欄位是看攻略問了什麼，不是寫死的', async () => {
+    serve(
+      aPlan({
+        upcoming: [
+          {
+            event: anEvent(),
+            requirements: {
+              checks: [
+                {
+                  requirement: { stat: '輕功', operator: 'AtLeast', value: 30 },
+                  status: 'Unknown',
+                  actual: null,
+                  gap: 0,
+                  message: '需要 輕功≥30，但尚未填寫「輕功」',
+                },
+              ],
+              isMet: false,
+              blocking: [],
+            },
+          },
+        ],
+      }),
+    )
+
+    const store = useProgressStore()
+    await store.load()
+
+    expect(store.statFields).toContain('輕功')
+  })
+
+  it('道德永遠列在第一個——整條攻略都在管它', async () => {
+    const store = useProgressStore()
+
+    await store.load()
+
+    expect(store.statFields[0]).toBe('道德')
+  })
+
+  it('路線與出身選項是後端的詞彙表給的，不寫死在前端', async () => {
+    serve(aPlan(), aVocabulary({ routes: ['江湖線', '羽衣線'], origins: ['少室山孤兒'] }))
+
+    const store = useProgressStore()
+    await store.load()
+
+    expect(store.knownRoutes).toEqual(['江湖線', '羽衣線'])
+    expect(store.knownOrigins).toEqual(['少室山孤兒'])
+  })
+
+  it('那條路線的事件全做完了，選項也不會從表單上消失', async () => {
+    // 舊版是照計畫裡的事件反推的，會在玩家最需要確認自己走哪條線的時候剛好不見
+    serve(aPlan(), aVocabulary({ routes: ['江湖線'] }))
+
+    const store = useProgressStore()
+    await store.load()
+
+    expect(store.knownRoutes).toEqual(['江湖線'])
+  })
+
+  it('詞彙表抓不到也不會擋住整頁，存檔裡勾過的照樣列得出來', async () => {
+    fetchMock.mockImplementation((_url: unknown, init?: { method?: string }) =>
+      init?.method === 'POST'
+        ? Promise.resolve({ ok: true, json: async () => aPlan() })
+        : Promise.resolve({ ok: false, status: 500 }),
+    )
+
+    const store = useProgressStore()
+    store.toggleRoute('江湖線')
+    store.setOrigin('少室山孤兒')
+    await store.load()
+
+    expect(store.error).toBeUndefined()
+    expect(store.knownRoutes).toEqual(['江湖線'])
+    expect(store.knownOrigins).toEqual(['少室山孤兒'])
+  })
+
+  it('存檔裡勾過但詞彙表沒有的路線還是列得出來', async () => {
+    // 詞彙表改名或拿掉某條路線時，玩家不該連自己勾過什麼都看不到
+    serve(aPlan(), aVocabulary({ routes: ['江湖線'] }))
+
+    const store = useProgressStore()
+    store.toggleRoute('羽衣線')
+    await store.load()
+
+    expect(store.knownRoutes).toEqual(['江湖線', '羽衣線'])
+  })
+
+  it('查得到事件標題，選項才講得出鎖掉的是哪一件事', async () => {
+    serve(
+      aPlan({
+        upcoming: [
+          {
+            event: anEvent({ id: 'a05-55', title: '找鄧連城進密道' }),
+            requirements: { checks: [], isMet: true, blocking: [] },
+          },
+        ],
+      }),
+    )
+
+    const store = useProgressStore()
+    store.toggleCompleted(anEvent({ id: 'a02-31', title: '逛窯子拿成都行酒令與素書' }))
+    await store.load()
+
+    expect(store.eventTitles['a05-55']).toBe('找鄧連城進密道')
+    expect(store.eventTitles['a02-31']).toBe('逛窯子拿成都行酒令與素書')
+  })
+
+  it('填過的屬性不會因為那件事做完了就從表單消失', async () => {
+    const store = useProgressStore()
+    store.setStat('奇門', 12)
+
+    await store.load()
+
+    expect(store.statFields).toContain('奇門')
+  })
+})

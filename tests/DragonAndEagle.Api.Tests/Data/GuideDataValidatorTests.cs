@@ -10,16 +10,44 @@ public class GuideDataValidatorTests
     private static MoralityCheckpoint Checkpoint(string id, string target) =>
         new() { Id = id, Label = "測試檢查點", Order = 10, Target = target };
 
-    private static GuideDataset DatasetOf(params GuideEvent[] events) => new(events, []);
+    /// <summary>
+    /// 詞彙表照單全收事件裡出現過的路線與出身。
+    /// </summary>
+    /// <remarks>
+    /// 這樣測別條規則時不會被詞彙表擋住。要測詞彙表本身的，用下面那個吃 <see cref="GuideVocabulary"/>
+    /// 的多載，明白寫出「這份清單裡沒有那個名字」。
+    /// </remarks>
+    private static GuideVocabulary VocabularyFor(IEnumerable<GuideEvent> events)
+    {
+        var list = events.ToList();
+        return new GuideVocabulary
+        {
+            Routes =
+            [
+                .. list.SelectMany(e => e.Routes)
+                    .Concat(list.SelectMany(e => e.Choices).Select(c => c.Route).OfType<string>())
+                    .Distinct(),
+            ],
+            Origins = [.. list.Select(e => e.OriginExclusive).OfType<string>().Distinct()],
+        };
+    }
 
-    private static GuideDataset DatasetOf(params MoralityCheckpoint[] checkpoints) => new([], checkpoints);
+    private static GuideDataset DatasetOf(params GuideEvent[] events) =>
+        new(events, [], VocabularyFor(events));
+
+    private static GuideDataset DatasetOf(GuideVocabulary vocabulary, params GuideEvent[] events) =>
+        new(events, [], vocabulary);
+
+    private static GuideDataset DatasetOf(params MoralityCheckpoint[] checkpoints) =>
+        new([], checkpoints, GuideVocabulary.Empty);
 
     [Test]
     public void 正常的資料沒有問題()
     {
         var dataset = new GuideDataset(
             [GuideEventBuilder.An("a01-01").At(10), GuideEventBuilder.An("a01-02").At(20)],
-            [Checkpoint("m01", "道德≤5")]);
+            [Checkpoint("m01", "道德≤5")],
+            GuideVocabulary.Empty);
 
         Assert.That(GuideDataValidator.Validate(dataset), Is.Empty);
     }
@@ -78,6 +106,119 @@ public class GuideDataValidatorTests
         });
 
         Assert.That(GuideDataValidator.Validate(dataset), Has.One.Contains("推薦選項"));
+    }
+
+    [Test]
+    public void 選項鎖掉不存在的事件時會被抓出來()
+    {
+        var dataset = DatasetOf(
+            GuideEventBuilder.An("a00-05").At(10).Choosing(
+                new GuideChoice { Text = "童子身", LocksEvents = ["a02-13"] }),
+            GuideEventBuilder.An("a02-31").At(20));
+
+        Assert.That(GuideDataValidator.Validate(dataset), Has.One.Contains("a02-13"));
+    }
+
+    [Test]
+    public void 選項鎖掉的事件真的存在時不會被誤報()
+    {
+        var dataset = DatasetOf(
+            GuideEventBuilder.An("a00-05").At(10).Choosing(
+                new GuideChoice { Text = "童子身", LocksEvents = ["a02-31"] }),
+            GuideEventBuilder.An("a02-31").At(20));
+
+        Assert.That(GuideDataValidator.Validate(dataset), Is.Empty);
+    }
+
+    [Test]
+    public void 鎖掉的東西沒有任何選項拿得到時會被抓出來()
+    {
+        // 開與鎖是兩邊各自手打的中文字，錯字只會出現在其中一邊——「入對」不是「入隊」
+        var dataset = DatasetOf(
+            GuideEventBuilder.An("a05-59").At(10).Choosing(
+                new GuideChoice { Text = "帶走孫姑", Unlocks = ["孫姑入隊"] },
+                new GuideChoice { Text = "學廚娘劍法", Locks = ["孫姑入對"] }));
+
+        Assert.That(GuideDataValidator.Validate(dataset), Has.One.Contains("孫姑入對"));
+    }
+
+    [Test]
+    public void 鎖掉的東西在別的事件拿得到時不會被誤報()
+    {
+        // 對得上的兩邊不必在同一個事件裡：a01-42 鎖掉的夜妹子是 a01-31 給的
+        var dataset = DatasetOf(
+            GuideEventBuilder.An("a01-31").At(10).Choosing(
+                new GuideChoice { Text = "帶她走", Unlocks = ["夜妹子"] }),
+            GuideEventBuilder.An("a01-42").At(20).Choosing(
+                new GuideChoice { Text = "江湖線", Locks = ["夜妹子"] }));
+
+        Assert.That(GuideDataValidator.Validate(dataset), Is.Empty);
+    }
+
+    [Test]
+    public void 事件標了詞彙表裡沒有的路線時會被抓出來()
+    {
+        var vocabulary = new GuideVocabulary { Routes = ["江湖線"] };
+        var dataset = DatasetOf(vocabulary, GuideEventBuilder.An("a01-43").At(10).OnRoute("江湖缐"));
+
+        Assert.That(GuideDataValidator.Validate(dataset), Has.One.Contains("江湖缐"));
+    }
+
+    [Test]
+    public void 選項選了詞彙表裡沒有的路線時會被抓出來()
+    {
+        var vocabulary = new GuideVocabulary { Routes = ["江湖線", "羽衣線"] };
+        var dataset = DatasetOf(
+            vocabulary,
+            GuideEventBuilder.An("a01-42").At(10).Choosing(
+                new GuideChoice { Text = "羽衣線", Route = "羽衣缐" }));
+
+        Assert.That(GuideDataValidator.Validate(dataset), Has.One.Contains("羽衣缐"));
+    }
+
+    [Test]
+    public void 事件限定了詞彙表裡沒有的出身時會被抓出來()
+    {
+        var vocabulary = new GuideVocabulary { Origins = ["少室山孤兒"] };
+        var dataset = DatasetOf(
+            vocabulary,
+            GuideEventBuilder.An("a00-02").At(10).ExclusiveToOrigin("少林寺孤兒"));
+
+        Assert.That(GuideDataValidator.Validate(dataset), Has.One.Contains("少林寺孤兒"));
+    }
+
+    [Test]
+    public void 路線專屬事件排在決定那條路線的分歧之前時會被抓出來()
+    {
+        // 過濾器只看 Routes；專屬事件排在分歧前面，代表玩家還沒選就先被列進待辦（或先被濾掉）
+        var dataset = DatasetOf(
+            GuideEventBuilder.An("a01-31").At(310).OnRoute("羽衣線"),
+            GuideEventBuilder.An("a01-42").At(420).Choosing(
+                new GuideChoice { Text = "羽衣線", Route = "羽衣線" }));
+
+        Assert.That(GuideDataValidator.Validate(dataset), Has.One.Contains("a01-31").And.One.Contains("420"));
+    }
+
+    [Test]
+    public void 路線專屬事件排在分歧之後時不會被誤報()
+    {
+        var dataset = DatasetOf(
+            GuideEventBuilder.An("a01-42").At(420).Choosing(
+                new GuideChoice { Text = "江湖線", Route = "江湖線" }),
+            GuideEventBuilder.An("a01-43").At(430).OnRoute("江湖線"));
+
+        Assert.That(GuideDataValidator.Validate(dataset), Is.Empty);
+    }
+
+    [Test]
+    public void 還沒謄到分歧的路線不會被當成排序問題()
+    {
+        // 謄寫是一篇一篇來的：路線名先進詞彙表、專屬事件先進資料，決定它的分歧可能還在後面幾篇。
+        // 沒有分歧可比就不該報，否則謄到一半整個站起不來。
+        var vocabulary = new GuideVocabulary { Routes = ["衡山線"] };
+        var dataset = DatasetOf(vocabulary, GuideEventBuilder.An("a15-01").At(10).OnRoute("衡山線"));
+
+        Assert.That(GuideDataValidator.Validate(dataset), Is.Empty);
     }
 
     [Test]

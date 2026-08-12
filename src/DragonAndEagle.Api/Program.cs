@@ -20,6 +20,10 @@ builder.Services.AddSingleton(sp =>
         env.WebRootPath);
 });
 
+// 原文是連結進來的，專案目錄底下沒有，所以從輸出目錄讀（見 csproj 的說明）
+builder.Services.AddSingleton(_ =>
+    ArticleLibrary.LoadFrom(Path.Combine(AppContext.BaseDirectory, "Articles")));
+
 builder.Services.AddSingleton<PlaythroughFilter>();
 builder.Services.AddSingleton<RouteFilter>();
 builder.Services.AddSingleton<MissableDetector>();
@@ -30,6 +34,7 @@ var app = builder.Build();
 
 // 攻略資料壞掉要在這裡就炸，不要等到第一個玩家送請求進來才發現
 _ = app.Services.GetRequiredService<GuideDataset>();
+_ = app.Services.GetRequiredService<ArticleLibrary>();
 
 if (app.Environment.IsDevelopment())
 {
@@ -49,6 +54,18 @@ app.MapGet("/api/events/{id}", (string id, GuideDataset data) =>
 
 app.MapGet("/api/morality", (GuideDataset data) => data.MoralityCheckpoints)
     .WithName("GetMoralityCheckpoints");
+
+// 存檔設定的路線與出身選項。前端本來是從計畫裡的事件反推，那樣路線專屬的事件一旦全部
+// 完成，選項就會從表單上消失——玩家反而在最需要的時候看不到自己走的是哪條線。
+app.MapGet("/api/vocabulary", (GuideDataset data) => data.Vocabulary)
+    .WithName("GetVocabulary");
+
+app.MapGet("/api/articles", (ArticleLibrary articles) => articles.Summaries)
+    .WithName("GetArticles");
+
+app.MapGet("/api/articles/{number:int}", (int number, ArticleLibrary articles) =>
+        articles.Find(number) is { } found ? Results.Ok(found) : Results.NotFound())
+    .WithName("GetArticle");
 
 app.MapPost("/api/plan", (
     PlayerStateRequest request,
@@ -80,6 +97,13 @@ app.MapPost("/api/plan", (
         Morality: morality.Evaluate(data.MoralityCheckpoints, state, position));
 })
     .WithName("GetPlan");
+
+// 前端是 SPA：直接開 /articles/1 或在那頁按重新整理時，後端沒有這條路由，
+// 要把 index.html 送回去讓 vue-router 自己接手。
+app.MapFallbackToFile("index.html");
+
+// 但 /api 底下不能落到上面那行，不然打錯的路徑會拿到一頁 HTML 而不是 404
+app.MapFallback("/api/{*rest}", () => Results.NotFound());
 
 app.Run();
 

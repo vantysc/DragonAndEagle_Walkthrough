@@ -1,0 +1,75 @@
+<script setup lang="ts">
+import { computed, onMounted } from 'vue'
+import { RouterLink } from 'vue-router'
+import { fetchArticle } from '@/api/articles'
+import { locationsOf, toHtml } from '@/lib/markdown'
+import { useAsync } from '@/lib/useAsync'
+import { useArticlesStore } from '@/stores/articles'
+
+const props = defineProps<{ number: string }>()
+
+const store = useArticlesStore()
+onMounted(() => store.load())
+
+// 路由參數一定是字串，這裡收斂成數字，下面就不用一直轉
+const current = computed(() => Number(props.number))
+
+const { data: article, error, pending } = useAsync(() => fetchArticle(current.value))
+
+const html = computed(() => (article.value ? toHtml(article.value.body) : ''))
+const locations = computed(() => (article.value ? locationsOf(article.value.body) : []))
+const neighbours = computed(() => store.neighbours(current.value))
+</script>
+
+<template>
+  <article>
+    <p v-if="pending" class="status">讀取中…</p>
+
+    <p v-else-if="error" class="status status-error">讀不到第 {{ current }} 篇：{{ error }}</p>
+
+    <template v-else-if="article">
+      <header class="page-head">
+        <p class="eyebrow">第 {{ current }} 篇</p>
+        <h1>{{ article.title }}</h1>
+        <p class="sources">
+          <a v-if="article.sourceUrl" :href="article.sourceUrl" rel="noreferrer" target="_blank">
+            知乎原文
+          </a>
+          <a v-if="article.bilibiliUrl" :href="article.bilibiliUrl" rel="noreferrer" target="_blank">
+            B 站
+          </a>
+          <span>{{ article.imageCount }} 張圖</span>
+        </p>
+      </header>
+
+      <nav v-if="locations.length" class="toc" aria-label="地點">
+        <a v-for="location in locations" :key="location.id" :href="`#${location.id}`">
+          {{ location.text }}
+        </a>
+      </nav>
+
+      <!--
+        原文是自己抓下來存檔的純 markdown，裡面一個 HTML 標記都沒有（API 那邊有測試守著），
+        所以這裡直接 v-html，不再多掛一層淨化。哪天原文來源換了，那個測試會先紅。
+      -->
+      <div class="prose" v-html="html" />
+    </template>
+
+    <nav class="pager">
+      <RouterLink
+        v-if="neighbours.previous"
+        :to="{ name: 'article', params: { number: neighbours.previous.number } }"
+      >
+        ← {{ neighbours.previous.title }}
+      </RouterLink>
+      <span v-else />
+
+      <RouterLink
+        v-if="neighbours.next"
+        :to="{ name: 'article', params: { number: neighbours.next.number } }"
+      >
+        {{ neighbours.next.title }} →
+      </RouterLink>
+    </nav>
+  </article>
+</template>

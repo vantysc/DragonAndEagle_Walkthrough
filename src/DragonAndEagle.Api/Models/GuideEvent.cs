@@ -5,7 +5,16 @@ namespace DragonAndEagle.Api.Models;
 /// </summary>
 /// <remarks>
 /// 使用者的核心需求之一是「知道重要選項對於支線分支的影響」，所以選項不只記文字，
-/// 還要記下它開啟與鎖死了哪些支線——遊戲裡多數岔路是不可逆的。
+/// 還要記下它開啟與鎖死了什麼——遊戲裡多數岔路是不可逆的。
+///
+/// 「後果」有三種，各有各的欄位，不要混在一起寫：
+/// <list type="bullet">
+///   <item><see cref="Route"/>——這個選項決定走哪條路線。</item>
+///   <item><see cref="LocksEvents"/>——選了就做不到的其他事件，寫事件 id。</item>
+///   <item><see cref="Unlocks"/> / <see cref="Locks"/>——拿得到與拿不到的東西。</item>
+/// </list>
+/// 這三種原本全擠在 Unlocks/Locks 的自由字串裡，結果前兩種沒有任何程式讀得懂，
+/// 錯字也沒人擋。
 /// </remarks>
 public sealed record GuideChoice
 {
@@ -14,10 +23,29 @@ public sealed record GuideChoice
     /// <summary>選了之後屬性的增減，例如 <c>{"道德": -1, "悟性": 1}</c>。</summary>
     public IReadOnlyDictionary<string, int> Effects { get; init; } = new Dictionary<string, int>();
 
-    /// <summary>這個選項開啟的支線。</summary>
+    /// <summary>
+    /// 選了這個就走上這條路線；<see langword="null"/> 代表這個選項與路線無關。
+    /// </summary>
+    /// <remarks>
+    /// 路線名要出現在 <c>vocabulary.json</c> 裡，否則啟動時就會被擋下來。
+    /// </remarks>
+    public string? Route { get; init; }
+
+    /// <summary>
+    /// 選了這個之後就做不到的其他事件，寫事件 id。指到不存在的 id 會在啟動時被抓出來。
+    /// </summary>
+    public IReadOnlyList<string> LocksEvents { get; init; } = [];
+
+    /// <summary>
+    /// 這個選項拿得到的東西：隊友、武功、道具、特性。路線寫 <see cref="Route"/>，
+    /// 事件互斥寫 <see cref="LocksEvents"/>，都不要寫在這裡。
+    /// </summary>
     public IReadOnlyList<string> Unlocks { get; init; } = [];
 
-    /// <summary>這個選項鎖死的支線。攻略最需要事先知道的就是這欄。</summary>
+    /// <summary>
+    /// 這個選項因此拿不到的東西，用詞要跟某個選項的 <see cref="Unlocks"/> 對得起來——
+    /// 對不上就是錯字，驗證器會擋。攻略最需要事先知道的就是這欄。
+    /// </summary>
     public IReadOnlyList<string> Locks { get; init; } = [];
 
     /// <summary>攻略對這個選項的補充說明。</summary>

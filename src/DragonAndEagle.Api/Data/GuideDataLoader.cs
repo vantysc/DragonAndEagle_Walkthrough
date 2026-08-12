@@ -15,6 +15,7 @@ public sealed class GuideDataLoader
 {
     public const string EventsFileName = "events.json";
     public const string MoralityFileName = "morality.json";
+    public const string VocabularyFileName = "vocabulary.json";
 
     /// <summary>
     /// JSON 用 camelCase，跟前端一致；謄寫的人手滑多打一個逗號或想寫註解都放行。
@@ -30,11 +31,15 @@ public sealed class GuideDataLoader
     {
         var events = ReadArray<GuideEvent>(Path.Combine(dataDirectory, EventsFileName));
         var checkpoints = ReadArray<MoralityCheckpoint>(Path.Combine(dataDirectory, MoralityFileName));
+        var vocabulary = Read<GuideVocabulary>(Path.Combine(dataDirectory, VocabularyFileName));
 
-        return GuideDataValidator.EnsureValid(new GuideDataset(events, checkpoints), imageRoot);
+        return GuideDataValidator.EnsureValid(
+            new GuideDataset(events, checkpoints, vocabulary), imageRoot);
     }
 
-    private static IReadOnlyList<T> ReadArray<T>(string path)
+    private static IReadOnlyList<T> ReadArray<T>(string path) => Read<List<T>>(path);
+
+    private static T Read<T>(string path) where T : class
     {
         if (!File.Exists(path))
         {
@@ -45,8 +50,8 @@ public sealed class GuideDataLoader
 
         try
         {
-            return JsonSerializer.Deserialize<List<T>>(stream, Options)
-                ?? throw new GuideDataException([$"「{path}」的內容是 null，應該是一個陣列。"]);
+            return JsonSerializer.Deserialize<T>(stream, Options)
+                ?? throw new GuideDataException([$"「{path}」的內容是 null。"]);
         }
         catch (JsonException ex)
         {

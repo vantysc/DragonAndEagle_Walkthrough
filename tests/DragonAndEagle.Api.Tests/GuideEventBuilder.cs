@@ -16,6 +16,7 @@ internal sealed class GuideEventBuilder
     private int? _moralityAfter;
     private List<string> _requires = [];
     private List<string> _routes = [];
+    private List<GuideChoice> _choices = [];
 
     public static GuideEventBuilder An(string id = "test-1") => new() { _id = id };
 
@@ -47,6 +48,12 @@ internal sealed class GuideEventBuilder
     public GuideEventBuilder OnRoute(params string[] routes)
     {
         _routes = [.. routes];
+        return this;
+    }
+
+    public GuideEventBuilder Choosing(params GuideChoice[] choices)
+    {
+        _choices = [.. choices];
         return this;
     }
 
@@ -83,6 +90,7 @@ internal sealed class GuideEventBuilder
         Order = _order,
         Requires = _requires,
         Routes = _routes,
+        Choices = _choices,
         Missable = _missable,
         RequiresNewGamePlus = _newGamePlus,
         OriginExclusive = _originExclusive,
