@@ -51,13 +51,12 @@ jobs:
         run: dotnet publish src/DragonAndEagle.Api -c Release -o publish
 
       # 短命 token，不是長期密碼——真正的機密是 GitHub 每次執行自己發的那把 OIDC token。
-      # 這三個 ID 只是識別碼，放 Secrets 或 Variables 都行；它們在 Secrets 裡，就讀 Secrets。
-      # 代價是記錄裡會被遮成 ***，login 失敗時分不出是哪一個貼錯。
+      # 這三個 ID 只是識別碼，放 Variables 讓記錄看得到，login 失敗時分得出是哪一個貼錯。
       - uses: azure/login@v2
         with:
-          client-id: ${{ secrets.AZURE_CLIENT_ID }}
-          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
-          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
 
       - uses: azure/webapps-deploy@v3
         with:
