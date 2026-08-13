@@ -1,7 +1,13 @@
 import { flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { GuideEvent, PlanResponse, PlayerStateRequest, Vocabulary } from '@/api/plan'
+import type {
+  GuideEvent,
+  PlanResponse,
+  PlayerStateRequest,
+  RequirementCheck,
+  Vocabulary,
+} from '@/api/plan'
 import { SAVE_KEY, useProgressStore } from './progress'
 
 function anEvent(over: Partial<GuideEvent> = {}): GuideEvent {
@@ -11,6 +17,7 @@ function anEvent(over: Partial<GuideEvent> = {}): GuideEvent {
     region: '荊襄',
     location: '襄陽城',
     title: '進城遇官兵',
+    kind: '取得',
     order: 70,
     requires: [],
     choices: [],
@@ -30,11 +37,22 @@ function aPlan(over: Partial<PlanResponse> = {}): PlanResponse {
   return {
     position: { order: 0, region: '' },
     upcoming: [],
+    deferred: [],
     excluded: [],
     missables: { overdue: [], pendingInRegion: [] },
     morality: { currentMorality: null, checkpoints: [], next: null },
+    loadout: [],
     ...over,
   }
+}
+
+/** 沒填過的屬性：後端回 `Unknown`，跟「填了但不夠」是兩回事。 */
+const unfilled: RequirementCheck = {
+  requirement: { stat: '輕功', operator: 'AtLeast', value: 80 },
+  status: 'Unknown',
+  actual: null,
+  gap: 0,
+  message: '需要 輕功≥80，但尚未填寫「輕功」',
 }
 
 const aVocabulary = (over: Partial<Vocabulary> = {}): Vocabulary => ({
@@ -292,6 +310,32 @@ describe('進度存檔', () => {
               isMet: false,
               blocking: [],
             },
+            placement: 'Todo',
+          },
+        ],
+      }),
+    )
+
+    const store = useProgressStore()
+    await store.load()
+
+    expect(store.statFields).toContain('輕功')
+  })
+
+  it('等條件那一段問的屬性也要出現在表單上', async () => {
+    // 不然玩家永遠填不了那個數字，「條件到了自己浮上來」就不會發生
+    serve(
+      aPlan({
+        deferred: [
+          {
+            event: anEvent({ id: 'a01-20', title: '臺階上的箱子' }),
+            requirements: {
+              checks: [unfilled],
+              isMet: false,
+              // 後端的 blocking 是 checks 裡沒過的那幾筆，不是另一份清單
+              blocking: [unfilled],
+            },
+            placement: 'WaitingOnRequirement',
           },
         ],
       }),
@@ -366,6 +410,7 @@ describe('進度存檔', () => {
           {
             event: anEvent({ id: 'a05-55', title: '找鄧連城進密道' }),
             requirements: { checks: [], isMet: true, blocking: [] },
+            placement: 'Todo',
           },
         ],
       }),

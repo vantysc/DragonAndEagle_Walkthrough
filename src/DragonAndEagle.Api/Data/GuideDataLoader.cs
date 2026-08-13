@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using DragonAndEagle.Api.Models;
 using DragonAndEagle.Api.Rules;
 
@@ -16,6 +17,7 @@ public sealed class GuideDataLoader
     public const string EventsFileName = "events.json";
     public const string MoralityFileName = "morality.json";
     public const string VocabularyFileName = "vocabulary.json";
+    public const string LoadoutFileName = "loadout.json";
 
     /// <summary>
     /// JSON 用 camelCase，跟前端一致；謄寫的人手滑多打一個逗號或想寫註解都放行。
@@ -24,6 +26,10 @@ public sealed class GuideDataLoader
     {
         ReadCommentHandling = JsonCommentHandling.Skip,
         AllowTrailingCommas = true,
+
+        // 資料是人手寫的，"kind": "取得" 才看得懂；寫數字沒人記得 3 是哪一種。
+        // 不帶命名原則，列舉的名字就是 JSON 裡要寫的字，兩邊一模一樣。
+        Converters = { new JsonStringEnumConverter() },
     };
 
     /// <summary>讀取並驗證；<paramref name="imageRoot"/> 給了就一併檢查圖片是否存在。</summary>
@@ -32,9 +38,10 @@ public sealed class GuideDataLoader
         var events = ReadArray<GuideEvent>(Path.Combine(dataDirectory, EventsFileName));
         var checkpoints = ReadArray<MoralityCheckpoint>(Path.Combine(dataDirectory, MoralityFileName));
         var vocabulary = Read<GuideVocabulary>(Path.Combine(dataDirectory, VocabularyFileName));
+        var loadout = ReadArray<LoadoutItem>(Path.Combine(dataDirectory, LoadoutFileName));
 
         return GuideDataValidator.EnsureValid(
-            new GuideDataset(events, checkpoints, vocabulary), imageRoot);
+            new GuideDataset(events, checkpoints, vocabulary) { Loadout = loadout }, imageRoot);
     }
 
     private static IReadOnlyList<T> ReadArray<T>(string path) => Read<List<T>>(path);

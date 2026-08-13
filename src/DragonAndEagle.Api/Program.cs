@@ -56,6 +56,8 @@ builder.Services.AddSingleton<RouteFilter>();
 builder.Services.AddSingleton<MissableDetector>();
 builder.Services.AddSingleton<MoralityTimeline>();
 builder.Services.AddSingleton<RequirementEvaluator>();
+builder.Services.AddSingleton<DeferralRule>();
+builder.Services.AddSingleton<LoadoutAdvisor>();
 
 var app = builder.Build();
 
@@ -92,6 +94,16 @@ app.MapGet("/api/morality", (GuideDataset data) => data.MoralityCheckpoints)
 app.MapGet("/api/vocabulary", (GuideDataset data) => data.Vocabulary)
     .WithName("GetVocabulary");
 
+// 配裝表不吃存檔，所以是 GET 而不是像 /api/plan 那樣 POST 進度。/loadout 頁直接拿這包。
+app.MapGet("/api/loadout", (GuideDataset data) =>
+        data.Loadout.Select(item =>
+        {
+            // 驗證器保證 fromEvent 指得到真的事件，所以這裡不必再處理找不到
+            var source = data.FindEvent(item.FromEvent)!;
+            return new LoadoutEntry(item, source.Title, source.Article);
+        }))
+    .WithName("GetLoadout");
+
 app.MapGet("/api/articles", (ArticleLibrary articles) => articles.Summaries)
     .WithName("GetArticles");
 
@@ -106,7 +118,9 @@ app.MapPost("/api/plan", (
     RouteFilter routes,
     MissableDetector missables,
     MoralityTimeline morality,
-    RequirementEvaluator requirements) =>
+    RequirementEvaluator requirements,
+    DeferralRule deferral,
+    LoadoutAdvisor loadout) =>
 {
     var state = request.ToPlayerState();
 
@@ -116,17 +130,29 @@ app.MapPost("/api/plan", (
 
     var position = missables.Locate(byRoute.Available, state);
 
-    var upcoming = byRoute.Available
+    var planned = byRoute.Available
         .Where(e => !state.CompletedEventIds.Contains(e.Id))
-        .Select(e => new PlannedEvent(e, requirements.Evaluate(e.Requires, state)))
+        .Select(e =>
+        {
+            var outcome = requirements.Evaluate(e.Requires, state);
+            return new PlannedEvent(e, outcome, deferral.Place(e, outcome, position));
+        })
         .ToList();
+
+    // 分兩袋而不是讓前端自己看 placement 篩：兩邊的排序與呈現差很多，前端拿到的形狀
+    // 就該是它要畫的形狀。placement 留著是為了畫「可以回頭做了」那個標記。
+    static bool IsDeferred(PlannedEvent p) => p.Placement
+        is PlanPlacement.WaitingOnRequirement
+        or PlanPlacement.Remember;
 
     return new PlanResponse(
         Position: position,
-        Upcoming: upcoming,
+        Upcoming: [.. planned.Where(p => !IsDeferred(p))],
+        Deferred: [.. planned.Where(IsDeferred)],
         Excluded: [.. byPlaythrough.Excluded, .. byRoute.Excluded],
         Missables: missables.Detect(byRoute.Available, state),
-        Morality: morality.Evaluate(data.MoralityCheckpoints, state, position));
+        Morality: morality.Evaluate(data.MoralityCheckpoints, state, position),
+        Loadout: loadout.Advise(data.Loadout, byRoute.Available, state, position));
 })
     .WithName("GetPlan");
 

@@ -2,8 +2,17 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
-import type { GuideChoice, GuideEvent, PlanResponse, PlannedEvent, Vocabulary } from '@/api/plan'
+import type {
+  GuideChoice,
+  GuideEvent,
+  LoadoutAdvice,
+  LoadoutItem,
+  PlanResponse,
+  PlannedEvent,
+  Vocabulary,
+} from '@/api/plan'
 import { routes } from '@/router'
+import { SAVE_KEY } from '@/stores/progress'
 import PlanView from './PlanView.vue'
 
 function anEvent(over: Partial<GuideEvent> = {}): GuideEvent {
@@ -13,6 +22,7 @@ function anEvent(over: Partial<GuideEvent> = {}): GuideEvent {
     region: '荊襄',
     location: '襄陽城',
     title: '進城遇官兵',
+    kind: '取得',
     order: 70,
     requires: [],
     choices: [],
@@ -42,18 +52,43 @@ function aChoice(over: Partial<GuideChoice> = {}): GuideChoice {
   }
 }
 
-const planned = (event: GuideEvent): PlannedEvent => ({
+const planned = (event: GuideEvent, placement: PlannedEvent['placement'] = 'Todo'): PlannedEvent => ({
   event,
   requirements: { checks: [], isMet: true, blocking: [] },
+  placement,
+})
+
+function anItem(over: Partial<LoadoutItem> = {}): LoadoutItem {
+  return {
+    id: '緞面狐皮襖',
+    category: '裝備',
+    fromEvent: 'a01-01',
+    trait: null,
+    requires: [],
+    routes: [],
+    advice: '趁道德還在 5 以下穿上。',
+    endgame: false,
+    ...over,
+  }
+}
+
+const advises = (over: Partial<LoadoutAdvice> = {}): LoadoutAdvice => ({
+  item: anItem(),
+  source: anEvent(),
+  requirements: { checks: [], isMet: true, blocking: [] },
+  obtained: false,
+  ...over,
 })
 
 function aPlan(over: Partial<PlanResponse> = {}): PlanResponse {
   return {
     position: { order: 0, region: '' },
     upcoming: [],
+    deferred: [],
     excluded: [],
     missables: { overdue: [], pendingInRegion: [] },
     morality: { currentMorality: null, checkpoints: [], next: null },
+    loadout: [],
     ...over,
   }
 }
@@ -84,6 +119,16 @@ async function render() {
   await flushPromises()
 
   return wrapper
+}
+
+type Rendered = Awaited<ReturnType<typeof render>>
+
+/** 依標題找一段。收起來的段落裡面是空的，要先點開才畫得出卡片。 */
+function section(wrapper: Rendered, title: string) {
+  const found = wrapper.findAll('.section').find((s) => s.get('.section-title').text() === title)
+
+  if (!found) throw new Error(`找不到「${title}」這一段`)
+  return found
 }
 
 beforeEach(() => {
@@ -187,6 +232,7 @@ describe('進度追蹤頁', () => {
               isMet: false,
               blocking: [],
             },
+            placement: 'Todo',
           },
         ],
       }),
@@ -264,20 +310,246 @@ describe('進度追蹤頁', () => {
     expect(wrapper.text()).toContain('二周目限定的寶箱')
   })
 
-  it('待辦太長就先給一頁，不要一次倒 296 件出來', async () => {
+  it('待辦依地區分段，只展開你人在的那一段', async () => {
+    // 舊版是「再顯示 12 件」一直點。一次只該看到眼前這一段路。
     respondWith(
       aPlan({
-        upcoming: Array.from({ length: 30 }, (_, i) =>
-          planned(anEvent({ id: `a01-${i}`, order: i * 10 })),
-        ),
+        position: { order: 100, region: '荊襄' },
+        upcoming: [
+          planned(anEvent({ id: 'a01-01', title: '襄陽的事', region: '荊襄', order: 100 })),
+          planned(anEvent({ id: 'a02-01', title: '江東的事', region: '江東', order: 900 })),
+        ],
       }),
     )
 
     const wrapper = await render()
-    expect(wrapper.findAll('.event')).toHaveLength(12)
 
-    await wrapper.get('.more-button').trigger('click')
-    expect(wrapper.findAll('.event')).toHaveLength(24)
+    expect(wrapper.text()).toContain('江東')
+    expect(wrapper.findAll('.event')).toHaveLength(1)
+    expect(wrapper.get('.event').text()).toContain('襄陽的事')
+  })
+
+  it('收起來的地區點開才把卡片畫出來', async () => {
+    respondWith(
+      aPlan({
+        position: { order: 100, region: '荊襄' },
+        upcoming: [
+          planned(anEvent({ id: 'a01-01', region: '荊襄', order: 100 })),
+          planned(anEvent({ id: 'a02-01', title: '江東的事', region: '江東', order: 900 })),
+        ],
+      }),
+    )
+
+    const wrapper = await render()
+    await section(wrapper, '江東').get('.section-head').trigger('click')
+
+    expect(wrapper.findAll('.event')).toHaveLength(2)
+  })
+
+  it('同一個地區走兩趟就是兩段，不會合併打亂順序', async () => {
+    // 攻略在荊襄與江東之間來回七趟。合併同名地區等於把先後順序丟掉。
+    respondWith(
+      aPlan({
+        position: { order: 100, region: '荊襄' },
+        upcoming: [
+          planned(anEvent({ id: 'a01-01', region: '荊襄', order: 100 })),
+          planned(anEvent({ id: 'a02-01', region: '江東', order: 200 })),
+          planned(anEvent({ id: 'a03-01', region: '荊襄', order: 300, article: 3 })),
+        ],
+      }),
+    )
+
+    const wrapper = await render()
+
+    const titles = wrapper.findAll('.section-title').map((s) => s.text())
+    expect(titles).toEqual(['荊襄', '江東', '荊襄'])
+  })
+
+  it('同一段路裡照地點再分小節', async () => {
+    respondWith(
+      aPlan({
+        upcoming: [
+          planned(anEvent({ id: 'a01-01', location: '破廟', order: 10 })),
+          planned(anEvent({ id: 'a01-02', location: '襄陽城', order: 20 })),
+        ],
+      }),
+    )
+
+    const wrapper = await render()
+
+    expect(wrapper.findAll('.stop-name').map((s) => s.text())).toEqual(['破廟', '襄陽城'])
+  })
+
+  it('瑣事不佔待辦的位置，要看得自己展開', async () => {
+    respondWith(
+      aPlan({
+        upcoming: [
+          planned(anEvent({ id: 'a01-01', title: '房子後面拔青鋒絕影劍' })),
+          planned(anEvent({ id: 'a01-02', title: '往左撿垃圾', kind: '瑣事' })),
+        ],
+      }),
+    )
+
+    const wrapper = await render()
+    expect(wrapper.findAll('.event')).toHaveLength(1)
+
+    await section(wrapper, '順手的雜事').get('.section-head').trigger('click')
+    expect(wrapper.text()).toContain('往左撿垃圾')
+  })
+
+  it('開局設定勾過任何一件事之後就收起來', async () => {
+    const opening = planned(anEvent({ id: 'a00-01', title: '把速度調成兩倍', kind: '開局' }))
+    respondWith(aPlan({ upcoming: [opening] }))
+
+    const fresh = await render()
+    expect(fresh.text()).toContain('把速度調成兩倍')
+
+    // 勾了東西就代表早就過了建角色那一段，不必每次進來都再看一次
+    localStorage.setItem(
+      SAVE_KEY,
+      JSON.stringify({ completed: [{ id: 'a01-01', title: '進城', order: 70 }] }),
+    )
+    const later = await render()
+
+    expect(later.text()).not.toContain('把速度調成兩倍')
+  })
+
+  it('錯過型事件就算標成瑣事也還是留在待辦', async () => {
+    // missable 蓋過分級。這是全站最重要的旗標，不能被一句「這是瑣事」吃掉。
+    respondWith(
+      aPlan({
+        upcoming: [
+          planned(anEvent({ id: 'a01-09', title: '挖白無常的墓', kind: '瑣事', missable: true })),
+        ],
+      }),
+    )
+
+    const wrapper = await render()
+
+    expect(wrapper.get('.event').text()).toContain('挖白無常的墓')
+  })
+
+  it('重大抉擇要在一排標籤裡看得出來', async () => {
+    respondWith(aPlan({ upcoming: [planned(anEvent({ kind: '決策' }))] }))
+
+    const wrapper = await render()
+
+    expect(wrapper.get('.tag-kind').text()).toBe('重大抉擇')
+  })
+
+  it('等條件的事件另外放，並說得出還差什麼', async () => {
+    const blocked = {
+      requirement: { stat: '輕功', operator: 'AtLeast' as const, value: 80 },
+      status: 'Unmet' as const,
+      actual: 12,
+      gap: 68,
+      message: '需要 輕功≥80，目前 12（差 68）',
+    }
+
+    respondWith(
+      aPlan({
+        deferred: [
+          {
+            event: anEvent({ id: 'a01-20', title: '臺階上的箱子' }),
+            requirements: { checks: [blocked], isMet: false, blocking: [blocked] },
+            placement: 'WaitingOnRequirement',
+          },
+        ],
+      }),
+    )
+
+    const wrapper = await render()
+    expect(wrapper.findAll('.event')).toHaveLength(0)
+
+    await section(wrapper, '等條件到了').get('.section-head').trigger('click')
+    expect(wrapper.text()).toContain('臺階上的箱子')
+    expect(wrapper.get('.check-Unmet').text()).toContain('差 68')
+  })
+
+  it('條件到了就標「可以回頭做了」，不必自己記', async () => {
+    // 「我不可能記的住」的正解：讓站記，不要讓人記。回訪事件照定義都在你身後，
+    // 所以它不能被「只往前看」那條篩選吃掉，那一段也不能是收起來的。
+    respondWith(
+      aPlan({
+        position: { order: 500, region: '荊襄' },
+        upcoming: [planned(anEvent({ id: 'a01-20', title: '臺階上的箱子' }), 'Revisit')],
+      }),
+    )
+
+    const wrapper = await render()
+
+    expect(wrapper.get('.event').text()).toContain('條件到了，可以回頭做了')
+    expect(wrapper.find('.skipped-toggle').exists()).toBe(false)
+  })
+
+  it('先記著的那幾件不混進待辦', async () => {
+    respondWith(
+      aPlan({
+        deferred: [planned(anEvent({ id: 'a01-33', title: '記住賭場位置', kind: '回訪' }), 'Remember')],
+      }),
+    )
+
+    const wrapper = await render()
+    expect(wrapper.findAll('.event')).toHaveLength(0)
+
+    await section(wrapper, '先記著').get('.section-head').trigger('click')
+    expect(wrapper.text()).toContain('記住賭場位置')
+  })
+
+  it('配裝面板說得出現在該穿什麼、出自哪一篇', async () => {
+    respondWith(
+      aPlan({
+        loadout: [
+          advises({
+            item: anItem({ id: '細斟北斗劍法', category: '武功', trait: '七星劍意：劍法傷害+10' }),
+            source: anEvent({ title: '破廟拿錢箱', article: 5 }),
+          }),
+        ],
+      }),
+    )
+
+    const wrapper = await render()
+
+    const kit = wrapper.get('.kit')
+    expect(kit.text()).toContain('細斟北斗劍法')
+    expect(kit.text()).toContain('七星劍意')
+    expect(kit.get('a').attributes('href')).toBe('/articles/5')
+  })
+
+  it('拿到了卻穿不上要講清楚是哪一條卡住', async () => {
+    // 東西已經在背包裡最容易被當成沒事，等道德升上去才發現窗口關了
+    const blocked = {
+      requirement: { stat: '道德', operator: 'AtMost' as const, value: 5 },
+      status: 'Unmet' as const,
+      actual: 8,
+      gap: 3,
+      message: '需要 道德≤5，目前 8（超出 3）',
+    }
+
+    respondWith(
+      aPlan({
+        loadout: [
+          advises({
+            obtained: true,
+            requirements: { checks: [blocked], isMet: false, blocking: [blocked] },
+          }),
+        ],
+      }),
+    )
+
+    const wrapper = await render()
+
+    expect(wrapper.get('.kit .tag-danger').text()).toBe('拿到了，還不能用')
+    expect(wrapper.get('.kit .check-Unmet').text()).toContain('超出 3')
+  })
+
+  it('已經到手又用得上的只留一行名字，不佔位置', async () => {
+    respondWith(aPlan({ loadout: [advises({ obtained: true })] }))
+
+    const wrapper = await render()
+
+    expect(wrapper.findAll('.kit')).toHaveLength(0)
+    expect(wrapper.get('.kit-settled').text()).toContain('緞面狐皮襖')
   })
 
   it('待辦預設只往前看，落在身後的另外算', async () => {
@@ -331,6 +603,7 @@ describe('進度追蹤頁', () => {
               isMet: false,
               blocking: [],
             },
+            placement: 'Todo',
           },
         ],
       }),

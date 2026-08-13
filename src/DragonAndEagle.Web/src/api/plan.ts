@@ -29,12 +29,21 @@ export interface GuideChoice {
   recommended: boolean
 }
 
+/*
+ * 事件的份量。列舉的名字就是後端 JSON 裡的中文字（見 GuideDataLoader 的
+ * JsonStringEnumConverter），所以這裡不是 'Decision' 而是 '決策'。
+ *
+ * 決策／取得／數值 是待辦的主體；瑣事與開局收起來；回訪由後端的 placement 決定去處。
+ */
+export type EventKind = '決策' | '取得' | '數值' | '回訪' | '開局' | '瑣事'
+
 export interface GuideEvent {
   id: string
   article: number
   region: string
   location: string
   title: string
+  kind: EventKind
   order: number
   requires: string[]
   choices: GuideChoice[]
@@ -75,9 +84,18 @@ export interface RequirementOutcome {
   blocking: RequirementCheck[]
 }
 
+/**
+ * 這件事該擺在待辦的哪一段。
+ *
+ * `Revisit` 是「條件本來不夠，現在夠了」——玩家早就走過那裡，站要主動把它撿回來，
+ * 不然沒有人記得自己在哪個臺階前面卡過輕功。
+ */
+export type PlanPlacement = 'Todo' | 'Revisit' | 'WaitingOnRequirement' | 'Remember'
+
 export interface PlannedEvent {
   event: GuideEvent
   requirements: RequirementOutcome
+  placement: PlanPlacement
 }
 
 export type ExclusionReason = 'NewGamePlusOnly' | 'OriginMismatch' | 'RouteMismatch'
@@ -129,12 +147,54 @@ export interface MoralityReport {
   next: MoralityCheckpointStatus | null
 }
 
+export type LoadoutCategory = '武功' | '心法' | '裝備' | '特性' | '食譜'
+
+/** 一件「該學／該穿／該吃」的東西。來自 Data/loadout.json，不吃存檔。 */
+export interface LoadoutItem {
+  id: string
+  category: LoadoutCategory
+  /** 取得處的事件 id，連得回原文那一篇。 */
+  fromEvent: string
+  /** 附帶的特性與效果，例如「七星劍意：劍法傷害 +10、攻擊 +5%」。 */
+  trait: string | null
+  requires: string[]
+  /** 空的代表不分路線都適用。 */
+  routes: string[]
+  advice: string
+  /** 是否進 /loadout 的終局推薦表。過渡期的東西是 false。 */
+  endgame: boolean
+}
+
+/**
+ * 配裝表的一列，來自 `GET /api/loadout`。
+ *
+ * 只夾標題與篇號而不是整則事件——這一頁只要「出自哪裡、連到哪一篇」，塞整棵選項樹
+ * 會讓這支端點肥好幾倍。要完整事件的是 `/plan` 那邊的 `LoadoutAdvice`。
+ */
+export interface LoadoutEntry {
+  item: LoadoutItem
+  sourceTitle: string
+  sourceArticle: number
+}
+
+/** 配裝項目 + 「你走到了沒、拿到了沒、用得上沒」。 */
+export interface LoadoutAdvice {
+  item: LoadoutItem
+  source: GuideEvent
+  requirements: RequirementOutcome
+  /** 取得處那則事件勾掉了沒。勾了但條件沒過，就是「拿到了還不能用」。 */
+  obtained: boolean
+}
+
 export interface PlanResponse {
   position: ProgressPosition
   upcoming: PlannedEvent[]
+  /** 條件還沒到、或只能記著等之後回頭的。跟 upcoming 分兩袋是因為呈現差很多。 */
+  deferred: PlannedEvent[]
   excluded: ExcludedEvent[]
   missables: MissableReport
   morality: MoralityReport
+  loadout: LoadoutAdvice[]
 }
 
 export interface PlayerStateRequest {
@@ -156,3 +216,6 @@ export const fetchPlan = (state: PlayerStateRequest) =>
   postJson<PlanResponse>('/api/plan', state)
 
 export const fetchVocabulary = () => getJson<Vocabulary>('/api/vocabulary')
+
+/** 整份配裝表。/loadout 頁用的，不吃存檔所以是 GET。 */
+export const fetchLoadout = () => getJson<LoadoutEntry[]>('/api/loadout')

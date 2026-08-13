@@ -390,6 +390,8 @@ public class ShippedGuideDataTests
             Playthrough = 1,
             // 挑一個帶條件的事件進來，才生得出 requirements.checks
             Stats = { ["道德"] = 8 },
+            // 位置要往前推過第一件配裝的取得處（a01-12，order 120），loadout 才不會是空的
+            CompletedEventIds = { "a01-12" },
         };
 
         var response = await client.PostAsJsonAsync("/api/plan", request, Json);
@@ -398,7 +400,8 @@ public class ShippedGuideDataTests
 
         Assert.Multiple(() =>
         {
-            foreach (var name in (string[])["position", "upcoming", "excluded", "missables", "morality"])
+            foreach (var name in (string[])
+                ["position", "upcoming", "deferred", "excluded", "missables", "morality", "loadout"])
             {
                 Assert.That(root.TryGetProperty(name, out _), Is.True, $"少了 {name}");
             }
@@ -410,6 +413,18 @@ public class ShippedGuideDataTests
             var outcome = root.GetProperty("upcoming")[0].GetProperty("requirements");
             Assert.That(outcome.TryGetProperty("isMet", out _), Is.True);
             Assert.That(outcome.TryGetProperty("blocking", out _), Is.True);
+
+            // 前端靠 kind 決定收起哪些、靠 placement 畫「條件到了，可以回頭做了」
+            var first = root.GetProperty("upcoming")[0];
+            Assert.That(first.GetProperty("event").GetProperty("kind").GetString(), Is.Not.Empty);
+            Assert.That(first.GetProperty("placement").ValueKind, Is.EqualTo(JsonValueKind.String));
+
+            var advice = root.GetProperty("loadout")[0];
+            Assert.That(advice.GetProperty("item").GetProperty("category").GetString(), Is.Not.Empty);
+            Assert.That(advice.GetProperty("source").TryGetProperty("article", out _), Is.True);
+            Assert.That(
+                advice.GetProperty("obtained").ValueKind,
+                Is.EqualTo(JsonValueKind.True).Or.EqualTo(JsonValueKind.False));
 
             // 列舉走字串：前端比對的是 'Unmet' 這種值，不是 0
             var check = root.GetProperty("upcoming")
@@ -423,6 +438,68 @@ public class ShippedGuideDataTests
                 Is.EqualTo(JsonValueKind.String));
             Assert.That(check.GetProperty("message").GetString(), Is.Not.Empty);
         });
+    }
+
+    [Test]
+    public async Task 配裝表_api_每一項都說得出出自哪一篇()
+    {
+        // /loadout 頁只拿得到這支端點給的東西，沒有第二次請求可以補標題與篇號
+        var client = _factory.CreateClient();
+
+        var entries = await client.GetFromJsonAsync<List<LoadoutEntry>>("/api/loadout", Json);
+
+        Assert.That(entries, Is.Not.Null.And.Not.Empty);
+        Assert.Multiple(() =>
+        {
+            Assert.That(entries!.Select(e => e.Item.Id), Is.Unique);
+            Assert.That(entries, Has.All.Matches<LoadoutEntry>(
+                e => !string.IsNullOrWhiteSpace(e.SourceTitle) && e.SourceArticle >= 0));
+            Assert.That(entries.Where(e => e.Item.Endgame), Is.Not.Empty, "終局配置表是空的");
+        });
+    }
+
+    [Test]
+    public void 終局配置表五類都有東西_不是只填了武功()
+    {
+        // 使用者要的是一整套「該帶什麼」。只有武功的話那張表等於沒回答問題。
+        var endgame = Dataset.Loadout
+            .Where(i => i.Endgame)
+            .Select(i => i.Category)
+            .Distinct()
+            .ToList();
+
+        Assert.That(
+            endgame,
+            Is.SupersetOf(new[]
+            {
+                LoadoutCategory.武功,
+                LoadoutCategory.心法,
+                LoadoutCategory.裝備,
+            }));
+    }
+
+    [Test]
+    public void 每個分級都有事件_沒有哪一類被漏標()
+    {
+        // 296 筆是一筆一筆手標的。整類都空掉多半是標漏了，而不是攻略裡真的沒有。
+        var unused = Enum.GetValues<EventKind>()
+            .Where(kind => !Dataset.Events.Any(e => e.Kind == kind))
+            .ToList();
+
+        Assert.That(unused, Is.Empty, () => $"沒有任何事件標成：{string.Join("、", unused)}");
+    }
+
+    [Test]
+    public void 錯過型事件不會被藏進瑣事或開局()
+    {
+        // 前端把瑣事與開局收起來，唯一的例外是 missable。標成那兩類的錯過型事件雖然
+        // 還是顯示得出來，但那代表分級標錯了——錯過型的東西不可能是「順手撿的垃圾」。
+        var hidden = Dataset.Events
+            .Where(e => e.Missable && e.Kind is EventKind.瑣事 or EventKind.開局)
+            .Select(e => e.Id)
+            .ToList();
+
+        Assert.That(hidden, Is.Empty, () => $"這些錯過型事件的分級標錯了：{string.Join("、", hidden)}");
     }
 
     [Test]

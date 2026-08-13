@@ -56,6 +56,38 @@ public sealed record GuideChoice
 }
 
 /// <summary>
+/// 這個事件對玩家的意義。決定它在待辦清單上的待遇。
+/// </summary>
+/// <remarks>
+/// 第 0–5 篇就有 296 個事件，其中兩百多個是「往左撿垃圾」「坐船到江東」這種純步驟。
+/// 全部平舖出來的結果是待辦看起來像工作清單而不是攻略——真正該注意的重大抉擇被淹掉了。
+///
+/// 這裡刻意用列舉而不是像路線名那樣放進 <c>vocabulary.json</c>：路線名是純資料，多一條
+/// 不必改程式；但每個 kind 都對應一種顯示待遇，多一個值就一定要決定它怎麼顯示，用列舉
+/// 才會在漏改的時候編不過。
+/// </remarks>
+public enum EventKind
+{
+    /// <summary>重大抉擇、路線分歧、不可逆的選擇。</summary>
+    決策,
+
+    /// <summary>拿得到東西：物品、招式、裝備、特性、隊友。</summary>
+    取得,
+
+    /// <summary>道德、悟性那類數值的窗口與增減。</summary>
+    數值,
+
+    /// <summary>「記住 XX 位置」、當下條件不夠、之後要回來的。</summary>
+    回訪,
+
+    /// <summary>人物建立階段的一次性設定，開始玩之後就不會再碰。</summary>
+    開局,
+
+    /// <summary>撿垃圾、走位、練級、雜買賣。做了有點好處，漏了不影響任何事。</summary>
+    瑣事,
+}
+
+/// <summary>
 /// 一個可執行的攻略事件。整站的最小單位。
 /// </summary>
 public sealed record GuideEvent
@@ -72,6 +104,16 @@ public sealed record GuideEvent
     public string Location { get; init; } = "";
 
     public required string Title { get; init; }
+
+    /// <summary>
+    /// 這件事值不值得佔待辦的位置。
+    /// </summary>
+    /// <remarks>
+    /// 型別是可空的，但**每一筆都必須填**，沒填在啟動時就會被驗證器擋下來。不給預設值是
+    /// 刻意的：預設成會顯示的類型等於整個分級沒做，預設成藏起來則會把還沒標到的事件靜靜
+    /// 吃掉——謄寫時漏標一筆，玩家就永遠看不到那件事。兩種都比啟動時直接報錯糟。
+    /// </remarks>
+    public EventKind? Kind { get; init; }
 
     /// <summary>攻略建議的執行順序。跨地區也單調遞增，方便排「接下來該做什麼」。</summary>
     public int Order { get; init; }

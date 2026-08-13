@@ -34,6 +34,7 @@ public static class GuideDataValidator
         ValidateReferences(dataset.Events, problems);
         ValidateRouteOrder(dataset.Events, problems);
         ValidateCheckpoints(dataset.MoralityCheckpoints, problems);
+        ValidateLoadout(dataset.Loadout, dataset.Events, dataset.Vocabulary, problems);
 
         return problems;
     }
@@ -63,6 +64,14 @@ public static class GuideDataValidator
         foreach (var e in events)
         {
             if (string.IsNullOrWhiteSpace(e.Id)) problems.Add($"有一筆事件（標題「{e.Title}」）沒有 id");
+
+            // 漏標的話那件事會靜靜地從待辦上消失，玩家不會知道自己少看到什麼，所以擋在這裡
+            if (e.Kind is null)
+            {
+                problems.Add(
+                    $"事件「{e.Id}」（{e.Title}）沒有標 kind，"
+                    + $"要從 {string.Join("、", Enum.GetNames<EventKind>())} 裡挑一個");
+            }
 
             foreach (var requirement in e.Requires)
             {
@@ -193,6 +202,52 @@ public static class GuideDataValidator
             if (target.Stat != StatNames.Morality)
             {
                 problems.Add($"道德檢查點「{c.Id}」的目標寫成「{c.Target}」，但道德時間軸只能針對「{StatNames.Morality}」");
+            }
+        }
+    }
+
+    /// <summary>
+    /// 配裝資料的四道檢查，全部沿用前面已經在用的那幾種寫法。
+    /// </summary>
+    /// <remarks>
+    /// <c>fromEvent</c> 那一條最重要：配裝表上每一項都要連得回「在哪裡拿到」，斷了的話
+    /// 玩家看到一件推薦裝備卻不知道去哪找，比不列還糟。
+    /// </remarks>
+    private static void ValidateLoadout(
+        IReadOnlyList<LoadoutItem> loadout,
+        IReadOnlyList<GuideEvent> events,
+        GuideVocabulary vocabulary,
+        List<string> problems)
+    {
+        foreach (var duplicate in Duplicates(loadout.Select(i => i.Id)))
+        {
+            problems.Add($"配裝項目「{duplicate}」重複了");
+        }
+
+        var ids = events.Select(e => e.Id).ToHashSet();
+
+        foreach (var item in loadout)
+        {
+            if (!ids.Contains(item.FromEvent))
+            {
+                problems.Add($"配裝項目「{item.Id}」說是從事件「{item.FromEvent}」拿到的，但沒有這個事件");
+            }
+
+            foreach (var requirement in item.Requires)
+            {
+                if (!Requirement.TryParse(requirement, out _))
+                {
+                    problems.Add(
+                        $"配裝項目「{item.Id}」的條件「{requirement}」看不懂，"
+                        + "格式應為「屬性≥數值」，例如「道德≤5」");
+                }
+            }
+
+            foreach (var route in item.Routes.Where(r => !vocabulary.Routes.Contains(r)))
+            {
+                problems.Add(
+                    $"配裝項目「{item.Id}」標成路線「{route}」專屬，"
+                    + $"但 {GuideDataLoader.VocabularyFileName} 沒有這條路線");
             }
         }
     }

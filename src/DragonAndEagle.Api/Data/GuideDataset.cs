@@ -17,6 +17,15 @@ public sealed record GuideDataset(
 {
     public static readonly GuideDataset Empty = new([], [], GuideVocabulary.Empty);
 
+    /// <summary>
+    /// 配裝建議：該學什麼、該穿什麼、什麼時候換掉。
+    /// </summary>
+    /// <remarks>
+    /// 沒有跟著上面三個一起做成建構子參數，是因為它是後來才加的第四份資料，而多數測試
+    /// 只在乎事件——逼每個測試都多寫一個 <c>[]</c> 只是雜訊。真正的載入路徑一定會填。
+    /// </remarks>
+    public IReadOnlyList<LoadoutItem> Loadout { get; init; } = [];
+
     /// <summary>依攻略建議的執行順序排好的事件。</summary>
     public IReadOnlyList<GuideEvent> InOrder => field ??= [.. Events.OrderBy(e => e.Order)];
 

@@ -34,8 +34,21 @@ public sealed record PlayerStateRequest
     };
 }
 
-/// <summary>待辦清單上的一則事件，附上它的條件目前過不過得了。</summary>
-public sealed record PlannedEvent(GuideEvent Event, RequirementOutcome Requirements);
+/// <summary>
+/// 配裝表上的一列：項目本身，加上取得處那則事件叫什麼、在第幾篇。
+/// </summary>
+/// <remarks>
+/// 沒有把整則 <see cref="GuideEvent"/> 送過去：<c>/loadout</c> 只需要「出自哪裡、
+/// 連到哪一篇」，57 筆各夾一則完整事件（含整棵選項樹）會讓這支靜態端點肥好幾倍。
+/// <see cref="Rules.LoadoutAdvice"/> 那邊給整則，是因為 <c>/plan</c> 本來就要畫事件卡。
+/// </remarks>
+public sealed record LoadoutEntry(LoadoutItem Item, string SourceTitle, int SourceArticle);
+
+/// <summary>待辦清單上的一則事件，附上它的條件目前過不過得了、以及該擺在哪一段。</summary>
+public sealed record PlannedEvent(
+    GuideEvent Event,
+    RequirementOutcome Requirements,
+    PlanPlacement Placement);
 
 /// <summary>
 /// 「我現在該做什麼」的完整答案。
@@ -47,6 +60,8 @@ public sealed record PlannedEvent(GuideEvent Event, RequirementOutcome Requireme
 public sealed record PlanResponse(
     ProgressPosition Position,
     IReadOnlyList<PlannedEvent> Upcoming,
+    IReadOnlyList<PlannedEvent> Deferred,
     IReadOnlyList<ExcludedEvent> Excluded,
     MissableReport Missables,
-    MoralityReport Morality);
+    MoralityReport Morality,
+    IReadOnlyList<LoadoutAdvice> Loadout);

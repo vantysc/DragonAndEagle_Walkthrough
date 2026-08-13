@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { RouterLink } from 'vue-router'
-import type { GuideEvent, RequirementOutcome } from '@/api/plan'
+import type { GuideEvent, PlanPlacement, RequirementOutcome } from '@/api/plan'
 
 const props = defineProps<{
   event: GuideEvent
   /** 錯過警告那兩張清單只給事件、不判條件，所以是選填的。 */
   requirements?: RequirementOutcome
+  /** 同上，只有從待辦與等候區來的卡片才有。 */
+  placement?: PlanPlacement
   completed: boolean
   /** 事件 id → 標題。選項說「選了就做不到 a05-55」時要顯示得出那是什麼。 */
   titles?: Record<string, string>
@@ -46,7 +48,10 @@ const sign = (n: number) => (n > 0 ? `+${n}` : String(n))
     </div>
 
     <ul class="tags">
+      <!-- 走過頭的地方條件終於湊齊了。玩家自己不會記得，所以要講得比什麼都大聲 -->
+      <li v-if="placement === 'Revisit'" class="tag tag-good">條件到了，可以回頭做了</li>
       <li v-if="event.missable" class="tag tag-danger">錯過就沒了</li>
+      <li v-if="event.kind === '決策'" class="tag tag-kind">重大抉擇</li>
       <li v-if="event.moralityAfter !== null" class="tag">做完道德 {{ event.moralityAfter }}</li>
       <li v-if="event.requiresNewGamePlus" class="tag">二周目以上</li>
       <li v-if="event.originExclusive" class="tag">限「{{ event.originExclusive }}」</li>

@@ -14,6 +14,11 @@ export const routes: RouteRecordRaw[] = [
     component: () => import('@/views/PlanView.vue'),
   },
   {
+    path: '/loadout',
+    name: 'loadout',
+    component: () => import('@/views/LoadoutView.vue'),
+  },
+  {
     path: '/articles/:number(\\d+)',
     name: 'article',
     component: () => import('@/views/ArticleView.vue'),

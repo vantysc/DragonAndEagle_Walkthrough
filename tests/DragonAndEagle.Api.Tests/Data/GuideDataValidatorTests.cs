@@ -75,6 +75,18 @@ public class GuideDataValidatorTests
     }
 
     [Test]
+    public void 沒標_kind_的事件會被抓出來()
+    {
+        // 謄寫時漏標一筆，那件事會從待辦上靜靜消失，玩家不會知道自己少看到什麼。
+        // 所以寧可整站起不來，也不要讓它有預設值。
+        var dataset = DatasetOf(new GuideEvent { Id = "a01-01", Title = "沒分級的事件", Order = 10 });
+
+        Assert.That(
+            GuideDataValidator.Validate(dataset),
+            Has.One.Contains("a01-01").And.One.Contains("kind"));
+    }
+
+    [Test]
     public void 看不懂的條件字串會被抓出來()
     {
         var dataset = DatasetOf(GuideEventBuilder.An("a01-01").At(10).Requiring("輕功很高"));
@@ -97,6 +109,7 @@ public class GuideDataValidatorTests
         {
             Id = "a01-01",
             Title = "測試事件",
+            Kind = EventKind.取得,
             Order = 10,
             Choices =
             [
@@ -248,6 +261,7 @@ public class GuideDataValidatorTests
             {
                 Id = "a01-01",
                 Title = "測試事件",
+                Kind = EventKind.取得,
                 Order = 10,
                 Images = ["img/01/沒這張.jpg"],
             });
@@ -273,6 +287,7 @@ public class GuideDataValidatorTests
             {
                 Id = "a01-01",
                 Title = "測試事件",
+                Kind = EventKind.取得,
                 Order = 10,
                 Images = ["img/01/001.jpg"],
             });
@@ -292,11 +307,73 @@ public class GuideDataValidatorTests
         {
             Id = "a01-01",
             Title = "測試事件",
+            Kind = EventKind.取得,
             Order = 10,
             Images = ["img/01/沒這張.jpg"],
         });
 
         Assert.That(GuideDataValidator.Validate(dataset, imageRoot: null), Is.Empty);
+    }
+
+    private static LoadoutItem Item(
+        string id,
+        string fromEvent = "a01-01",
+        string[]? requires = null,
+        string[]? routes = null) =>
+        new()
+        {
+            Id = id,
+            Category = LoadoutCategory.裝備,
+            FromEvent = fromEvent,
+            Requires = requires ?? [],
+            Routes = routes ?? [],
+            Advice = "測試用",
+        };
+
+    private static GuideDataset WithLoadout(GuideVocabulary vocabulary, params LoadoutItem[] loadout) =>
+        new([GuideEventBuilder.An("a01-01").At(10)], [], vocabulary) { Loadout = loadout };
+
+    private static GuideDataset WithLoadout(params LoadoutItem[] loadout) =>
+        WithLoadout(GuideVocabulary.Empty, loadout);
+
+    [Test]
+    public void 正常的配裝資料沒有問題()
+    {
+        Assert.That(GuideDataValidator.Validate(WithLoadout(Item("緞面狐皮襖", requires: ["道德≤5"]))), Is.Empty);
+    }
+
+    [Test]
+    public void 配裝項目重複時會被抓出來()
+    {
+        var dataset = WithLoadout(Item("緞面狐皮襖"), Item("緞面狐皮襖"));
+
+        Assert.That(GuideDataValidator.Validate(dataset), Has.One.Contains("緞面狐皮襖").And.One.Contains("重複"));
+    }
+
+    [Test]
+    public void 配裝指到不存在的事件時會被抓出來()
+    {
+        // 斷了的話玩家看到一件推薦裝備卻不知道去哪找，比不列還糟
+        var dataset = WithLoadout(Item("緞面狐皮襖", fromEvent: "a99-99"));
+
+        Assert.That(GuideDataValidator.Validate(dataset), Has.One.Contains("a99-99"));
+    }
+
+    [Test]
+    public void 配裝的條件看不懂時會被抓出來()
+    {
+        var dataset = WithLoadout(Item("緞面狐皮襖", requires: ["道德很低"]));
+
+        Assert.That(GuideDataValidator.Validate(dataset), Has.One.Contains("道德很低"));
+    }
+
+    [Test]
+    public void 配裝標了詞彙表沒有的路線時會被抓出來()
+    {
+        var vocabulary = new GuideVocabulary { Routes = ["江湖線"], Origins = [] };
+        var dataset = WithLoadout(vocabulary, Item("羽衣寶典", routes: ["羽衣缐"]));
+
+        Assert.That(GuideDataValidator.Validate(dataset), Has.One.Contains("羽衣缐"));
     }
 
     [Test]

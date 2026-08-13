@@ -9,6 +9,11 @@ internal sealed class GuideEventBuilder
     private string _title = "測試事件";
     private string _region = "荊襄";
     private string _location = "襄陽城";
+
+    // 真資料裡 kind 是必填的，這裡給預設值是為了讓不關心分級的測試不必每筆都寫。
+    // 挑「取得」當預設是因為它是最不特別的那個：不像 瑣事／回訪 會被收起來，
+    // 也不像 決策 會被特別對待，用它當背景值才不會讓別的測試意外測到分級的副作用。
+    private EventKind _kind = EventKind.取得;
     private int _order;
     private bool _missable;
     private bool _newGamePlus;
@@ -36,6 +41,12 @@ internal sealed class GuideEventBuilder
     public GuideEventBuilder At(int order)
     {
         _order = order;
+        return this;
+    }
+
+    public GuideEventBuilder OfKind(EventKind kind)
+    {
+        _kind = kind;
         return this;
     }
 
@@ -87,6 +98,7 @@ internal sealed class GuideEventBuilder
         Title = _title,
         Region = _region,
         Location = _location,
+        Kind = _kind,
         Order = _order,
         Requires = _requires,
         Routes = _routes,

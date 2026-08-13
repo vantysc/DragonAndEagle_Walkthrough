@@ -103,15 +103,24 @@ export const useProgressStore = defineStore('progress', () => {
   /** 最近做的排前面。剛勾錯的那件事要一眼看得到才收得回來。 */
   const completed = computed(() => [...save.completed].reverse())
 
+  /** 待辦與等候區合起來的那一份。兩袋只差在呈現，「有哪些事」是同一件事。 */
+  const planned = computed(() => [
+    ...(plan.value?.upcoming ?? []),
+    ...(plan.value?.deferred ?? []),
+  ])
+
   /**
    * 表單要列出哪些屬性。
    *
    * 不寫死清單：攻略資料是外部 JSON，多一個屬性不該要改前端。沒填的屬性後端會回
    * `Unknown` 並附上屬性名稱，照著問就行。已經填過的一律保留——那件事做完之後它會
    * 從待辦消失，欄位不該跟著不見。
+   *
+   * 等候區的事件一定要算進來：它們正是因為條件沒到才在那裡，欄位不出現的話，玩家
+   * 根本填不了那個數字，「條件到了自己浮上來」就永遠不會發生。配裝的條件同理。
    */
   const statFields = computed(() => {
-    const asked = (plan.value?.upcoming ?? []).flatMap((p) =>
+    const asked = [...planned.value, ...(plan.value?.loadout ?? [])].flatMap((p) =>
       p.requirements.checks.map((c) => c.requirement.stat),
     )
 
@@ -120,7 +129,7 @@ export const useProgressStore = defineStore('progress', () => {
 
   /** 計畫裡出現過的事件。被排除的也算——那些正是玩家最想知道自己錯過了什麼的。 */
   const eventsInPlan = computed(() => [
-    ...(plan.value?.upcoming ?? []).map((p) => p.event),
+    ...planned.value.map((p) => p.event),
     ...(plan.value?.excluded ?? []).map((e) => e.event),
   ])
 

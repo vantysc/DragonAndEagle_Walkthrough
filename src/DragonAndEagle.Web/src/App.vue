@@ -9,6 +9,7 @@ import { RouterLink, RouterView } from 'vue-router'
         蒼龍與白鳥<span class="brand-sub">極限收集</span>
       </RouterLink>
       <RouterLink :to="{ name: 'plan' }">進度追蹤</RouterLink>
+      <RouterLink :to="{ name: 'loadout' }">配裝表</RouterLink>
     </nav>
   </header>
 

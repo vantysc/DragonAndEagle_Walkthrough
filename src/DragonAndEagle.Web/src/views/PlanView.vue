@@ -1,7 +1,14 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
-import type { ExclusionReason, MoralityCheckpointStatus } from '@/api/plan'
+import { computed, onMounted, reactive, ref } from 'vue'
+import { RouterLink } from 'vue-router'
+import type {
+  EventKind,
+  ExclusionReason,
+  MoralityCheckpointStatus,
+  PlannedEvent,
+} from '@/api/plan'
 import PlanEventCard from '@/components/PlanEventCard.vue'
+import PlanSection from '@/components/PlanSection.vue'
 import { useProgressStore } from '@/stores/progress'
 
 const progress = useProgressStore()
@@ -11,22 +18,152 @@ onMounted(() => progress.load())
 // 剛開始用的人先看到設定；已經在走的人不必每次都被那一坨表單擋著
 const setupOpen = ref(progress.save.completed.length === 0)
 
-const PAGE = 12
-const shown = ref(PAGE)
 const includeSkipped = ref(false)
+
+/**
+ * 哪些區塊展開著。
+ *
+ * 不是元件自己的狀態：預設值要看進度算（現在人在哪一段、開局勾完了沒），而重新規劃
+ * 之後這份展開狀態要留著，不能每勾一件事就全部彈回去。
+ */
+const open = reactive<Record<string, boolean>>({})
+const isOpen = (key: string, byDefault = false) => open[key] ?? byDefault
+const toggle = (key: string, byDefault = false) => (open[key] = !isOpen(key, byDefault))
 
 const position = computed(() => progress.plan?.position ?? { order: 0, region: '' })
 const upcoming = computed(() => progress.plan?.upcoming ?? [])
+const deferred = computed(() => progress.plan?.deferred ?? [])
 
-/** 待辦預設只往前看。位置之前沒勾的多半是真的略過了，該提醒的已經在錯過警告裡。 */
-const ahead = computed(() => upcoming.value.filter((p) => p.event.order >= position.value.order))
-const skipped = computed(() => upcoming.value.filter((p) => p.event.order < position.value.order))
+/**
+ * 待辦預設只往前看。位置之前沒勾的多半是真的略過了，該提醒的已經在錯過警告裡。
+ *
+ * `Revisit` 是唯一的例外，而且非例外不可：後端的定義就是「在你身後、條件現在夠了」，
+ * 照順序篩會把它全部篩掉，等於這條規則從來沒生效過。
+ */
+const isRevisit = (p: PlannedEvent) => p.placement === 'Revisit'
+
+const ahead = computed(() =>
+  upcoming.value.filter((p) => p.event.order >= position.value.order || isRevisit(p)),
+)
+const skipped = computed(() =>
+  upcoming.value.filter((p) => p.event.order < position.value.order && !isRevisit(p)),
+)
 
 const todo = computed(() => (includeSkipped.value ? upcoming.value : ahead.value))
-const visible = computed(() => todo.value.slice(0, shown.value))
+
+/**
+ * 這件事該不該從主清單收起來。
+ *
+ * `missable` 蓋過分級：錯過型事件不管標成什麼都留在主清單。它是全站最重要的旗標，
+ * 不能被一句「這是瑣事」吃掉。
+ */
+const tucked = (p: PlannedEvent, kind: EventKind) => !p.event.missable && p.event.kind === kind
+
+const chores = computed(() => todo.value.filter((p) => tucked(p, '瑣事')))
+const openingSteps = computed(() => todo.value.filter((p) => tucked(p, '開局')))
+
+/** 主清單：重大抉擇、拿得到東西的、動到道德悟性的，加上所有錯過型事件。 */
+const worthShowing = computed(() =>
+  todo.value.filter((p) => !tucked(p, '瑣事') && !tucked(p, '開局')),
+)
+
+interface Stop {
+  location: string
+  items: PlannedEvent[]
+}
+
+interface Leg {
+  key: string
+  region: string
+  count: number
+  /** 「第 1 篇」或「第 1–2 篇」，讓兩段同名的路分得出先後。 */
+  articles: string
+  lastOrder: number
+  stops: Stop[]
+}
+
+/**
+ * 把待辦切成一段一段的路。
+ *
+ * 不是把同名地區合併：攻略在荊襄與江東之間來回七趟，合起來會把先後順序打散，而順序
+ * 正是這份資料唯一的價值。連續的同地區事件算一段，走回去就是新的一段；地點同理。
+ */
+const legs = computed<Leg[]>(() => {
+  const built: Leg[] = []
+
+  for (const p of worthShowing.value) {
+    const { region, location, order, article } = p.event
+
+    let leg = built.at(-1)
+
+    if (leg?.region !== region) {
+      leg = {
+        key: `leg:${region}:${order}`,
+        region,
+        count: 0,
+        articles: `第 ${article} 篇`,
+        lastOrder: order,
+        stops: [],
+      }
+      built.push(leg)
+    }
+
+    let stop = leg.stops.at(-1)
+
+    if (stop?.location !== location) {
+      stop = { location, items: [] }
+      leg.stops.push(stop)
+    }
+
+    stop.items.push(p)
+    leg.count++
+    leg.lastOrder = order
+
+    const first = leg.stops[0].items[0].event.article
+    leg.articles = first === article ? `第 ${article} 篇` : `第 ${first}–${article} 篇`
+  }
+
+  return built
+})
+
+/** 人在哪一段。那一段預設展開，其他收起來——一次只該看到眼前這一段路。 */
+const currentLeg = computed(
+  () => legs.value.find((leg) => leg.lastOrder >= position.value.order)?.key,
+)
+
+/**
+ * 這一段預不預設展開。
+ *
+ * 除了眼前這一段，撿回來的回訪事件那一段也要開著：它在你身後，收起來就跟沒撿回來
+ * 一樣，而「不必自己記」正是它存在的理由。
+ */
+const opensByDefault = (leg: Leg) =>
+  leg.key === currentLeg.value ||
+  leg.stops.some((stop) => stop.items.some(isRevisit))
+
+const loadout = computed(() => progress.plan?.loadout ?? [])
+
+/**
+ * 現在該處理的配裝。
+ *
+ * 「拿到了卻用不上」排最前面：那多半是道德窗口（緞面狐皮襖要道德 ≤5），窗口過了就
+ * 補不回來，而東西已經在背包裡，最容易被當成沒事。
+ */
+const loadoutTodo = computed(() => [
+  ...loadout.value.filter((a) => a.obtained && !a.requirements.isMet),
+  ...loadout.value.filter((a) => !a.obtained),
+])
+
+/** 到手而且用得上的。只留一行名字，證明它有在算，不佔位置。 */
+const settledKit = computed(() =>
+  loadout.value.filter((a) => a.obtained && a.requirements.isMet).map((a) => a.item.id),
+)
 
 const done = computed(() => progress.completed.length)
-const total = computed(() => done.value + upcoming.value.length)
+const total = computed(() => done.value + upcoming.value.length + deferred.value.length)
+
+const waiting = computed(() => deferred.value.filter((p) => p.placement === 'WaitingOnRequirement'))
+const remembered = computed(() => deferred.value.filter((p) => p.placement === 'Remember'))
 
 const missables = computed(
   () => progress.plan?.missables ?? { overdue: [], pendingInRegion: [] },
@@ -138,7 +275,10 @@ function onReset(): void {
             />
           </label>
         </div>
-        <p class="hint">留白是「還沒填」，跟填 0 不一樣：沒填的條件會顯示成無從判斷。</p>
+        <p class="hint">
+          留白是「還沒填」，跟填 0 不一樣：沒填的條件會顯示成無從判斷。填新這裡，
+          等條件的事件與裝備就會自己跳回待辦。
+        </p>
       </div>
 
       <button type="button" class="danger-button" @click="onReset">重來一局</button>
@@ -220,6 +360,56 @@ function onReset(): void {
         </details>
       </section>
 
+      <section v-if="loadout.length" class="panel kit-panel">
+        <h2>現在該穿什麼、該學什麼</h2>
+        <p class="hint">
+          只列你已經走到的地方拿得到的東西。整份表在<RouterLink :to="{ name: 'loadout' }"
+            >配裝表</RouterLink
+          >。
+        </p>
+
+        <ul v-if="loadoutTodo.length" class="kit-list">
+          <li v-for="advice in loadoutTodo" :key="advice.item.id" class="kit">
+            <p class="kit-head">
+              <span class="kit-name">{{ advice.item.id }}</span>
+              <span class="tag">{{ advice.item.category }}</span>
+              <span v-if="advice.obtained" class="tag tag-danger">拿到了，還不能用</span>
+              <span v-else class="tag">還沒拿</span>
+              <span v-for="route in advice.item.routes" :key="route" class="tag tag-route">
+                {{ route }}
+              </span>
+            </p>
+
+            <p v-if="advice.item.trait" class="kit-trait">{{ advice.item.trait }}</p>
+
+            <ul v-if="advice.requirements.blocking.length" class="checks">
+              <li
+                v-for="check in advice.requirements.blocking"
+                :key="check.requirement.stat"
+                :class="`check-${check.status}`"
+              >
+                {{ check.message }}
+              </li>
+            </ul>
+
+            <p class="kit-advice">{{ advice.item.advice }}</p>
+
+            <p class="kit-from">
+              出自「{{ advice.source.title }}」・
+              <RouterLink :to="{ name: 'article', params: { number: advice.source.article } }">
+                第 {{ advice.source.article }} 篇
+              </RouterLink>
+            </p>
+          </li>
+        </ul>
+
+        <p v-else class="hint">走到的地方該拿的都拿了，也都用得上。</p>
+
+        <p v-if="settledKit.length" class="kit-settled">
+          已到手且用得上：{{ settledKit.join('、') }}
+        </p>
+      </section>
+
       <section class="panel">
         <h2>接下來</h2>
 
@@ -230,27 +420,116 @@ function onReset(): void {
           </label>
         </p>
 
-        <p v-if="!todo.length" class="status">這周目該做的都勾完了。</p>
+        <p v-if="!worthShowing.length" class="status">這周目該做的都勾完了。</p>
 
-        <PlanEventCard
-          v-for="planned in visible"
-          :key="planned.event.id"
-          :event="planned.event"
-          :requirements="planned.requirements"
-          :titles="progress.eventTitles"
-          :completed="false"
-          @toggle="progress.toggleCompleted(planned.event)"
-        />
-
-        <button
-          v-if="todo.length > visible.length"
-          type="button"
-          class="more-button"
-          @click="shown += PAGE"
+        <PlanSection
+          v-for="leg in legs"
+          :key="leg.key"
+          :title="leg.region"
+          :count="leg.count"
+          :open="isOpen(leg.key, opensByDefault(leg))"
+          @toggle="toggle(leg.key, opensByDefault(leg))"
         >
-          再顯示 {{ Math.min(PAGE, todo.length - visible.length) }} 件（還有
-          {{ todo.length - visible.length }} 件）
-        </button>
+          <template #meta>{{ leg.articles }}</template>
+
+          <div v-for="(stop, i) in leg.stops" :key="`${stop.location}-${i}`">
+            <h3 class="stop-name">{{ stop.location }}</h3>
+            <PlanEventCard
+              v-for="planned in stop.items"
+              :key="planned.event.id"
+              :event="planned.event"
+              :requirements="planned.requirements"
+              :placement="planned.placement"
+              :titles="progress.eventTitles"
+              :completed="false"
+              @toggle="progress.toggleCompleted(planned.event)"
+            />
+          </div>
+        </PlanSection>
+
+        <PlanSection
+          v-if="openingSteps.length"
+          title="開局設定"
+          :count="openingSteps.length"
+          hint="調速度、選出身、洗點那些。開一次就不用再管，所以勾過任何一件事之後預設收起來。"
+          :open="isOpen('opening', done === 0)"
+          @toggle="toggle('opening', done === 0)"
+        >
+          <PlanEventCard
+            v-for="planned in openingSteps"
+            :key="planned.event.id"
+            :event="planned.event"
+            :requirements="planned.requirements"
+            :placement="planned.placement"
+            :titles="progress.eventTitles"
+            :completed="false"
+            @toggle="progress.toggleCompleted(planned.event)"
+          />
+        </PlanSection>
+
+        <PlanSection
+          v-if="chores.length"
+          title="順手的雜事"
+          :count="chores.length"
+          hint="撿垃圾、走位、練級、雜買賣。不做也不會少東西，想清乾淨再展開。"
+          :open="isOpen('chores')"
+          @toggle="toggle('chores')"
+        >
+          <PlanEventCard
+            v-for="planned in chores"
+            :key="planned.event.id"
+            :event="planned.event"
+            :requirements="planned.requirements"
+            :placement="planned.placement"
+            :titles="progress.eventTitles"
+            :completed="false"
+            @toggle="progress.toggleCompleted(planned.event)"
+          />
+        </PlanSection>
+      </section>
+
+      <section v-if="deferred.length" class="panel">
+        <h2>先不用管</h2>
+
+        <PlanSection
+          v-if="waiting.length"
+          title="等條件到了"
+          :count="waiting.length"
+          hint="屬性還不夠。回上面把數字填新，條件一到它就會自己跳回待辦，並標上「條件到了，可以回頭做了」——不必自己記。"
+          :open="isOpen('waiting')"
+          @toggle="toggle('waiting')"
+        >
+          <PlanEventCard
+            v-for="planned in waiting"
+            :key="planned.event.id"
+            :event="planned.event"
+            :requirements="planned.requirements"
+            :placement="planned.placement"
+            :titles="progress.eventTitles"
+            :completed="false"
+            @toggle="progress.toggleCompleted(planned.event)"
+          />
+        </PlanSection>
+
+        <PlanSection
+          v-if="remembered.length"
+          title="先記著"
+          :count="remembered.length"
+          hint="攻略叫你記住的位置與人。沒有機器判得出來的條件，所以放這裡，不佔待辦的位置。"
+          :open="isOpen('remembered')"
+          @toggle="toggle('remembered')"
+        >
+          <PlanEventCard
+            v-for="planned in remembered"
+            :key="planned.event.id"
+            :event="planned.event"
+            :requirements="planned.requirements"
+            :placement="planned.placement"
+            :titles="progress.eventTitles"
+            :completed="false"
+            @toggle="progress.toggleCompleted(planned.event)"
+          />
+        </PlanSection>
       </section>
 
       <details v-if="progress.completed.length" class="panel">
