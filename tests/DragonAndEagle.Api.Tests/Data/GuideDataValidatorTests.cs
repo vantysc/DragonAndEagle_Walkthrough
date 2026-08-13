@@ -169,6 +169,41 @@ public class GuideDataValidatorTests
     }
 
     [Test]
+    public void 敘述裡提到不存在的事件編號時會被抓出來()
+    {
+        // 前置隔了好幾篇時會直接在 note 裡寫 id。那是純敘述，沒有程式會解讀它——
+        // 謄錯一個數字就靜靜指向空氣，玩家照著回頭找卻找不到那件事。
+        var dataset = DatasetOf(
+            GuideEventBuilder.An("a06-42").At(10).Noting("這顆是後面衡山派要給小宮老婆的（a06-15）"),
+            GuideEventBuilder.An("a06-51").At(20));
+
+        Assert.That(GuideDataValidator.Validate(dataset), Has.One.Contains("a06-15"));
+    }
+
+    [Test]
+    public void 警告與選項說明裡的事件編號一樣要對得上()
+    {
+        var dataset = DatasetOf(
+            GuideEventBuilder.An("a06-25").At(10)
+                .Warning("還要先拿到枯骨大師的認可（a06-99）")
+                .Choosing(new GuideChoice { Text = "學", Note = "前置見 a06-98" }));
+
+        Assert.That(
+            GuideDataValidator.Validate(dataset),
+            Has.One.Contains("a06-99").And.One.Contains("a06-98"));
+    }
+
+    [Test]
+    public void 敘述裡提到的事件真的存在時不會被誤報()
+    {
+        var dataset = DatasetOf(
+            GuideEventBuilder.An("a06-42").At(10).Noting("這顆是後面衡山派要給小宮老婆的（a06-51）"),
+            GuideEventBuilder.An("a06-51").At(20));
+
+        Assert.That(GuideDataValidator.Validate(dataset), Is.Empty);
+    }
+
+    [Test]
     public void 事件標了詞彙表裡沒有的路線時會被抓出來()
     {
         var vocabulary = new GuideVocabulary { Routes = ["江湖線"] };

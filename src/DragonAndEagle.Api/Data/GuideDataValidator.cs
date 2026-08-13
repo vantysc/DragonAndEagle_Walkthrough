@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using DragonAndEagle.Api.Models;
 using DragonAndEagle.Api.Rules;
 
@@ -19,8 +20,16 @@ public sealed class GuideDataException(IReadOnlyList<string> problems)
 /// 玩家剛好點到那一筆才炸在 <see cref="Requirement.Parse"/>，不如啟動時就全部掃一遍，
 /// 一次把所有問題列出來——謄寫的人才好一起改完。
 /// </remarks>
-public static class GuideDataValidator
+public static partial class GuideDataValidator
 {
+    /// <summary>敘述裡順手寫的事件編號，例如「（a03-36）」。</summary>
+    /// <remarks>
+    /// 兩位數篇號加兩位數流水號是 22 篇都適用的形狀，中文敘述裡不可能有別的東西長這樣，
+    /// 所以不必要求前後有括號——玩家想怎麼寫括號是他的自由。
+    /// </remarks>
+    [GeneratedRegex(@"a\d{2}-\d{2}")]
+    private static partial Regex EventIdMention { get; }
+
     /// <summary>回傳所有問題；沒問題時回空清單。</summary>
     /// <param name="imageRoot">
     /// 圖片根目錄（wwwroot）。給了就順便檢查每張圖真的在硬碟上——圖片路徑是最容易謄錯的一欄。
@@ -126,7 +135,7 @@ public static class GuideDataValidator
         }
     }
 
-    /// <summary>選項說會鎖掉的東西，另一頭真的存在嗎。</summary>
+    /// <summary>選項說會鎖掉的東西、敘述裡提到的事件編號，另一頭真的存在嗎。</summary>
     private static void ValidateReferences(IReadOnlyList<GuideEvent> events, List<string> problems)
     {
         var ids = events.Select(e => e.Id).ToHashSet();
@@ -149,6 +158,28 @@ public static class GuideDataValidator
                     problems.Add($"事件「{e.Id}」的選項「{c.Text}」鎖掉「{lost}」，但沒有任何選項給得到它——多半是兩邊其中一邊打錯字");
                 }
             }
+
+            // 前置與伏筆常常隔了好幾篇（「先在藥王洞摘的那顆大蟠桃」），寫成 id 才不必叫玩家
+            // 自己回想。但 note 是純敘述、沒有任何程式會去解讀它，指錯了也就靜靜指向空氣。
+            foreach (var mentioned in Prose(e).SelectMany(t => EventIdMention.Matches(t))
+                         .Select(m => m.Value)
+                         .Distinct()
+                         .Where(id => !ids.Contains(id)))
+            {
+                problems.Add($"事件「{e.Id}」的敘述裡提到事件「{mentioned}」，但沒有這個事件");
+            }
+        }
+    }
+
+    /// <summary>一個事件裡所有人寫給人看的欄位。</summary>
+    private static IEnumerable<string> Prose(GuideEvent e)
+    {
+        if (e.Note is { } note) yield return note;
+        if (e.Warning is { } warning) yield return warning;
+
+        foreach (var choice in e.Choices)
+        {
+            if (choice.Note is { } choiceNote) yield return choiceNote;
         }
     }
 

@@ -78,16 +78,17 @@ public class ShippedGuideDataTests
     }
 
     [Test]
-    public void 第_0_到_5_篇的事件都在()
+    public void 第_0_到_6_篇的事件都在()
     {
-        // Phase 1 的結構化資料範圍：序章、荊襄、三主城、前期隊友、江東
+        // 序章、荊襄、三主城、前期隊友、江東，加上第 6 篇的巴蜀與衡山派。
+        // 謄一篇就把上限往上推一格，漏掉整篇的話只有這裡看得出來——別的測試都只看單筆。
         var byArticle = Dataset.Events
             .GroupBy(e => e.Article)
             .ToDictionary(g => g.Key, g => g.Count());
 
         Assert.Multiple(() =>
         {
-            foreach (var article in Enumerable.Range(0, 6))
+            foreach (var article in Enumerable.Range(0, 7))
             {
                 Assert.That(
                     byArticle.GetValueOrDefault(article),
@@ -189,6 +190,23 @@ public class ShippedGuideDataTests
         Assert.That(
             extort.LocksEvents.Select(id => Dataset.FindEvent(id)?.Title),
             Has.All.Contains("密"));
+    }
+
+    [Test]
+    public void 藥王洞的大蟠桃_留到衡山派才用得上()
+    {
+        // 摘的時候什麼提示都沒有，隔了九個地點才在衡山派用得上，中途當屬性道具吃掉就沒了。
+        // 這種跨事件的前置只能寫在敘述裡（沒有欄位表達得了「留著」），所以驗證器才要去
+        // 檢查敘述裡的事件編號——這個測試盯的是那條線真的接著。
+        var peach = Dataset.Events.Single(e => e.Id == "a06-42");
+        var wife = Dataset.Events.Single(e => e.Id == "a06-51");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(peach.Missable, Is.True);
+            Assert.That(peach.Warning, Does.Contain(wife.Id));
+            Assert.That(wife.Order, Is.GreaterThan(peach.Order));
+        });
     }
 
     [Test]
@@ -481,7 +499,7 @@ public class ShippedGuideDataTests
     [Test]
     public void 每個分級都有事件_沒有哪一類被漏標()
     {
-        // 296 筆是一筆一筆手標的。整類都空掉多半是標漏了，而不是攻略裡真的沒有。
+        // 每一筆都是手標的。整類都空掉多半是標漏了，而不是攻略裡真的沒有。
         var unused = Enum.GetValues<EventKind>()
             .Where(kind => !Dataset.Events.Any(e => e.Kind == kind))
             .ToList();

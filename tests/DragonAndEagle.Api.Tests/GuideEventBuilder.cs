@@ -19,6 +19,8 @@ internal sealed class GuideEventBuilder
     private bool _newGamePlus;
     private string? _originExclusive;
     private int? _moralityAfter;
+    private string? _note;
+    private string? _warning;
     private List<string> _requires = [];
     private List<string> _routes = [];
     private List<GuideChoice> _choices = [];
@@ -92,6 +94,18 @@ internal sealed class GuideEventBuilder
         return this;
     }
 
+    public GuideEventBuilder Noting(string note)
+    {
+        _note = note;
+        return this;
+    }
+
+    public GuideEventBuilder Warning(string warning)
+    {
+        _warning = warning;
+        return this;
+    }
+
     public GuideEvent Build() => new()
     {
         Id = _id,
@@ -107,6 +121,8 @@ internal sealed class GuideEventBuilder
         RequiresNewGamePlus = _newGamePlus,
         OriginExclusive = _originExclusive,
         MoralityAfter = _moralityAfter,
+        Note = _note,
+        Warning = _warning,
     };
 
     public static implicit operator GuideEvent(GuideEventBuilder b) => b.Build();
