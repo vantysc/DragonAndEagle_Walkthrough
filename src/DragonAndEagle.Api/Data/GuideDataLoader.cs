@@ -14,7 +14,7 @@ namespace DragonAndEagle.Api.Data;
 /// </remarks>
 public sealed class GuideDataLoader
 {
-    public const string EventsFileName = "events.json";
+    public const string EventsDirectoryName = "events";
     public const string MoralityFileName = "morality.json";
     public const string VocabularyFileName = "vocabulary.json";
     public const string LoadoutFileName = "loadout.json";
@@ -35,13 +35,45 @@ public sealed class GuideDataLoader
     /// <summary>讀取並驗證；<paramref name="imageRoot"/> 給了就一併檢查圖片是否存在。</summary>
     public GuideDataset Load(string dataDirectory, string? imageRoot = null)
     {
-        var events = ReadArray<GuideEvent>(Path.Combine(dataDirectory, EventsFileName));
+        var events = ReadEvents(Path.Combine(dataDirectory, EventsDirectoryName));
         var checkpoints = ReadArray<MoralityCheckpoint>(Path.Combine(dataDirectory, MoralityFileName));
         var vocabulary = Read<GuideVocabulary>(Path.Combine(dataDirectory, VocabularyFileName));
         var loadout = ReadArray<LoadoutItem>(Path.Combine(dataDirectory, LoadoutFileName));
 
         return GuideDataValidator.EnsureValid(
             new GuideDataset(events, checkpoints, vocabulary) { Loadout = loadout }, imageRoot);
+    }
+
+    /// <summary>
+    /// 事件一篇一個檔：<c>events/00.json</c> … <c>events/21.json</c>，全部串起來。
+    /// </summary>
+    /// <remarks>
+    /// 22 篇謄完會有八百多筆事件。擠在單一檔案裡就是兩萬行——找一筆要掃全檔，改壞了
+    /// 也看不出 diff。拆開之後，謄一篇就是加一個檔、一次 commit。
+    ///
+    /// 檔名只決定串接與報錯的順序，事件真正的先後看 <c>order</c>（<see cref="GuideDataset.InOrder"/>
+    /// 會重排）。用 <see cref="StringComparer.Ordinal"/> 是因為檔名是補零的兩位數，
+    /// 逐字元比就是對的，而且不受執行環境的地區設定影響。
+    /// </remarks>
+    private static IReadOnlyList<GuideEvent> ReadEvents(string directory)
+    {
+        if (!Directory.Exists(directory))
+        {
+            throw new DirectoryNotFoundException($"找不到事件資料目錄「{directory}」。");
+        }
+
+        var files = Directory.EnumerateFiles(directory, "*.json")
+            .OrderBy(Path.GetFileName, StringComparer.Ordinal)
+            .ToList();
+
+        // 空目錄不會有任何一條驗證規則抓得到——每一條都是「對每一筆事件」，零筆全都自動通過。
+        // 站照樣起得來，只是待辦永遠是空的，那比開不起來難查得多。
+        if (files.Count == 0)
+        {
+            throw new GuideDataException([$"事件資料目錄「{directory}」裡一個 .json 都沒有。"]);
+        }
+
+        return [.. files.SelectMany(ReadArray<GuideEvent>)];
     }
 
     private static IReadOnlyList<T> ReadArray<T>(string path) => Read<List<T>>(path);

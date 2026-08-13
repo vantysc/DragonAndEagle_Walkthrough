@@ -20,10 +20,11 @@
   </ItemGroup>
 
   <!-- 先 Remove 再 Include：Web SDK 本來就會把 **/*.json 收進 Content，
-       直接 Include 會重複，只寫 Update 又會在預設沒收到時默默不複製 -->
+       直接 Include 會重複，只寫 Update 又會在預設沒收到時默默不複製。
+       事件按篇拆在 Data\events\ 底下，所以要遞迴而不是只收一層 -->
   <ItemGroup>
-    <Content Remove="Data\*.json" />
-    <Content Include="Data\*.json" CopyToOutputDirectory="PreserveNewest" />
+    <Content Remove="Data\**\*.json" />
+    <Content Include="Data\**\*.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <!-- 繁體原文的正本在 sources/tc（管線的輸出），這裡只連結過來複製一份到輸出目錄，
