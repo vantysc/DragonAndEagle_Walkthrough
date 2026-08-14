@@ -78,9 +78,9 @@ public class ShippedGuideDataTests
     }
 
     [Test]
-    public void 第_0_到_7_篇的事件都在()
+    public void 第_0_到_8_篇的事件都在()
     {
-        // 序章、荊襄、三主城、前期隊友、江東，加上第 6–7 篇的巴蜀、衡山派與聽琴大會。
+        // 序章、荊襄、三主城、前期隊友、江東，加上第 6–8 篇的巴蜀、聽琴大會與江南篇收尾。
         // 謄一篇就把上限往上推一格，漏掉整篇的話只有這裡看得出來——別的測試都只看單筆。
         var byArticle = Dataset.Events
             .GroupBy(e => e.Article)
@@ -88,7 +88,7 @@ public class ShippedGuideDataTests
 
         Assert.Multiple(() =>
         {
-            foreach (var article in Enumerable.Range(0, 8))
+            foreach (var article in Enumerable.Range(0, 9))
             {
                 Assert.That(
                     byArticle.GetValueOrDefault(article),
@@ -234,6 +234,34 @@ public class ShippedGuideDataTests
     }
 
     private static int Target(MoralityCheckpoint checkpoint) => Requirement.Parse(checkpoint.Target).Value;
+
+    [Test]
+    public void 無名島那兩件收集品要同時壓低悟性又推高道德()
+    {
+        // 太玄劍與白首太玄經是同一種周目：悟性卡在 4、道德要過 20。兩個門檻方向相反，而且
+        // 悟性只會愈玩愈高——其中一邊謄成反向的符號，玩家會以為隨便哪個周目順路就收得到。
+        var sword = Dataset.Events.Single(e => e.Id == "a08-16");
+        var scripture = Dataset.Events.Single(e => e.Id == "a08-27");
+
+        // 道德那一頭反過來要靠時間軸推上去，所以連著檢查：檢查點沒跟上的話這本一樣拿不到
+        var moralityBefore = Dataset.MoralityCheckpoints
+            .Where(c => c.Order < scripture.Order)
+            .Max(Target);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(Requirements(sword), Does.Contain("悟性≤4"));
+            Assert.That(Requirements(scripture), Does.Contain("悟性≤4"));
+            Assert.That(Requirements(scripture), Does.Contain("道德≥21"));
+            Assert.That(sword.Missable, Is.True);
+            Assert.That(scripture.Missable, Is.True);
+            Assert.That(moralityBefore, Is.GreaterThanOrEqualTo(21), "道德還沒推到 21，白首太玄經是拿不到的");
+        });
+    }
+
+    /// <summary>條件字串正規化過再比對，免得被全形半形或 &gt;= 與 ≥ 的寫法差異絆倒。</summary>
+    private static IEnumerable<string> Requirements(GuideEvent guideEvent)
+        => guideEvent.Requires.Select(r => Requirement.Parse(r).ToString());
 
     [Test]
     public void 建角色的決策排在所有地區事件之前()
