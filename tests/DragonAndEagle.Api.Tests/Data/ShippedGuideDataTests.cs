@@ -78,9 +78,9 @@ public class ShippedGuideDataTests
     }
 
     [Test]
-    public void 第_0_到_8_篇的事件都在()
+    public void 第_0_到_9_篇的事件都在()
     {
-        // 序章、荊襄、三主城、前期隊友、江東，加上第 6–8 篇的巴蜀、聽琴大會與江南篇收尾。
+        // 序章、荊襄、三主城、前期隊友、江東，加上第 6–8 篇的江南篇收尾與第 9 篇的中原開章。
         // 謄一篇就把上限往上推一格，漏掉整篇的話只有這裡看得出來——別的測試都只看單筆。
         var byArticle = Dataset.Events
             .GroupBy(e => e.Article)
@@ -88,7 +88,7 @@ public class ShippedGuideDataTests
 
         Assert.Multiple(() =>
         {
-            foreach (var article in Enumerable.Range(0, 9))
+            foreach (var article in Enumerable.Range(0, 10))
             {
                 Assert.That(
                     byArticle.GetValueOrDefault(article),
@@ -262,6 +262,43 @@ public class ShippedGuideDataTests
     /// <summary>條件字串正規化過再比對，免得被全形半形或 &gt;= 與 ≥ 的寫法差異絆倒。</summary>
     private static IEnumerable<string> Requirements(GuideEvent guideEvent)
         => guideEvent.Requires.Select(r => Requirement.Parse(r).ToString());
+
+    [Test]
+    public void 金烏線是選得出來的_不是只寫在敘述裡()
+    {
+        // 中原開章的三選一。ValidateRouteOrder 找不到分歧時是直接放行的，所以「路線名進了
+        // vocabulary」跟「真的有選項選得到它」是兩件事——只做前者，整條路線檢查等於沒開。
+        var fork = Dataset.Events.Single(e => e.Id == "a09-06");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(fork.Choices.Select(c => c.Route), Does.Contain("金烏線"));
+            Assert.That(Dataset.Vocabulary.Routes, Does.Contain("金烏線"));
+            Assert.That(fork.Missable, Is.True);
+
+            // 分歧本身也是道德 +1 的那一格，時間軸得跟得上
+            Assert.That(fork.MoralityAfter, Is.EqualTo(26));
+        });
+    }
+
+    [Test]
+    public void 北上中原會關掉的那幾件事_全都排在觸發點之前()
+    {
+        // 找神匠一觸發，野擂臺就沒了、全不靈也走了。這筆的價值全在「先回頭做完」，
+        // 而那句話只有在被鎖的事件真的排在前面時才成立——列到後面去就變成叫玩家回到未來。
+        var trigger = Dataset.Events.Single(e => e.Id == "a09-01");
+        var closed = trigger.Choices.SelectMany(c => c.LocksEvents).ToList();
+
+        Assert.That(closed, Is.Not.Empty, "沒列出任何會被關掉的事件，那這個警告等於沒寫");
+        Assert.Multiple(() =>
+        {
+            foreach (var id in closed)
+            {
+                var lost = Dataset.Events.Single(e => e.Id == id);
+                Assert.That(lost.Order, Is.LessThan(trigger.Order), $"{id} 排在觸發點之後，回不去了");
+            }
+        });
+    }
 
     [Test]
     public void 建角色的決策排在所有地區事件之前()
