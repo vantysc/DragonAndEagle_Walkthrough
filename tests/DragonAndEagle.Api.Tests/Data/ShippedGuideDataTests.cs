@@ -78,9 +78,9 @@ public class ShippedGuideDataTests
     }
 
     [Test]
-    public void 第_0_到_6_篇的事件都在()
+    public void 第_0_到_7_篇的事件都在()
     {
-        // 序章、荊襄、三主城、前期隊友、江東，加上第 6 篇的巴蜀與衡山派。
+        // 序章、荊襄、三主城、前期隊友、江東，加上第 6–7 篇的巴蜀、衡山派與聽琴大會。
         // 謄一篇就把上限往上推一格，漏掉整篇的話只有這裡看得出來——別的測試都只看單筆。
         var byArticle = Dataset.Events
             .GroupBy(e => e.Article)
@@ -88,7 +88,7 @@ public class ShippedGuideDataTests
 
         Assert.Multiple(() =>
         {
-            foreach (var article in Enumerable.Range(0, 7))
+            foreach (var article in Enumerable.Range(0, 8))
             {
                 Assert.That(
                     byArticle.GetValueOrDefault(article),
@@ -208,6 +208,32 @@ public class ShippedGuideDataTests
             Assert.That(wife.Order, Is.GreaterThan(peach.Order));
         });
     }
+
+    [Test]
+    public void 塞北名丐與萬字符鑰匙二選一_而且道德是往下走的()
+    {
+        // 大雪山秘寶的門票要拿人命換，是江南篇唯一一筆倒扣的道德。時間軸上這一格是往回退的，
+        // 檢查點抄成往上加的話，玩家會照著時間軸去補一點根本不該補的道德。
+        var fork = Dataset.Events.Single(e => e.Id == "a07-14");
+        var kill = fork.Choices.Single(c => c.Unlocks.Contains("萬字符鑰匙三"));
+        var spare = fork.Choices.Single(c => c.Unlocks.Contains("塞北名丐入隊"));
+
+        var checkpoints = Dataset.MoralityCheckpoints;
+        var drops = checkpoints
+            .Zip(checkpoints.Skip(1))
+            .Where(pair => Target(pair.Second) < Target(pair.First))
+            .Select(pair => pair.Second.Id);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(kill.Locks, Does.Contain("塞北名丐入隊"));
+            Assert.That(spare.Locks, Does.Contain("萬字符鑰匙三"));
+            Assert.That(fork.MoralityAfter, Is.EqualTo(22));
+            Assert.That(drops, Does.Contain("m07-殺塞北名丐"));
+        });
+    }
+
+    private static int Target(MoralityCheckpoint checkpoint) => Requirement.Parse(checkpoint.Target).Value;
 
     [Test]
     public void 建角色的決策排在所有地區事件之前()
