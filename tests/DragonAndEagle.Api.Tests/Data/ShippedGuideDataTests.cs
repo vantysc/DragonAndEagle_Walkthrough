@@ -78,9 +78,10 @@ public class ShippedGuideDataTests
     }
 
     [Test]
-    public void 第_0_到_9_篇的事件都在()
+    public void 第_0_到_10_篇的事件都在()
     {
-        // 序章、荊襄、三主城、前期隊友、江東，加上第 6–8 篇的江南篇收尾與第 9 篇的中原開章。
+        // 序章、荊襄、三主城、前期隊友、江東，加上第 6–8 篇的江南篇收尾、第 9 篇的中原開章
+        // 與第 10 篇的大天王寺到隊友找回。
         // 謄一篇就把上限往上推一格，漏掉整篇的話只有這裡看得出來——別的測試都只看單筆。
         var byArticle = Dataset.Events
             .GroupBy(e => e.Article)
@@ -88,7 +89,7 @@ public class ShippedGuideDataTests
 
         Assert.Multiple(() =>
         {
-            foreach (var article in Enumerable.Range(0, 10))
+            foreach (var article in Enumerable.Range(0, 11))
             {
                 Assert.That(
                     byArticle.GetValueOrDefault(article),
@@ -298,6 +299,41 @@ public class ShippedGuideDataTests
                 Assert.That(lost.Order, Is.LessThan(trigger.Order), $"{id} 排在觸發點之後，回不去了");
             }
         });
+    }
+
+    [Test]
+    public void 小相國寺三選一是真的三選一_每個選項都鎖掉另外兩個的收穫()
+    {
+        // 驗證器只確認「locks 寫的東西有某個選項給得到」，對不對稱它一無所知。三個選項裡
+        // 少寫一組 locks，站上就會說救了鬼面書生還拿得到晚煙飛素練——可那三個人只活得了一個。
+        var fork = Dataset.Events.Single(e => e.Id == "a10-17");
+        var everything = fork.Choices.SelectMany(c => c.Unlocks).ToHashSet();
+
+        Assert.That(fork.Choices, Has.Count.EqualTo(3));
+        Assert.Multiple(() =>
+        {
+            foreach (var choice in fork.Choices)
+            {
+                Assert.That(
+                    choice.Unlocks.Concat(choice.Locks),
+                    Is.EquivalentTo(everything),
+                    $"「{choice.Text}」沒把另外兩個選項的收穫都算進來");
+            }
+        });
+    }
+
+    [Test]
+    public void 隊友找回那一段全部標成錯過就沒了()
+    {
+        // 第 10 篇後半是散在五個地區的一次性事件：包狗兒不選救下當場就死，大黃狗入幫之後
+        // 就不見了。這一段漏標 missable 的那筆會沉到待辦底下，等玩家想起來早就過期了。
+        var reunion = Dataset.Events
+            .Where(e => e.Article == 10 && e.Order >= 5300)
+            .Where(e => e.Kind is EventKind.取得 or EventKind.決策)
+            .ToList();
+
+        Assert.That(reunion, Has.Count.GreaterThanOrEqualTo(8), "隊友找回那一段沒謄進來");
+        Assert.That(reunion, Has.All.Matches<GuideEvent>(e => e.Missable));
     }
 
     [Test]
