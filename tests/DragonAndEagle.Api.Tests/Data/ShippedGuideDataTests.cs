@@ -78,12 +78,13 @@ public class ShippedGuideDataTests
     }
 
     [Test]
-    public void 第_0_到_13_篇的事件都在()
+    public void 第_0_到_14_篇的事件都在()
     {
         // 序章、荊襄、三主城、前期隊友、江東，加上第 6–8 篇的江南篇收尾、第 9 篇的中原開章、
         // 第 10 篇的大天王寺到隊友找回、第 11 篇的宋王府密信、西域、藏穴谷，
         // 第 12 篇的終南山密庫、夜探宋王府、丐幫崆峒衡山三處救援，
-        // 與第 13 篇的漠北雪原、寒玉洞、昆彌王墓。
+        // 第 13 篇的漠北雪原、寒玉洞、昆彌王墓，
+        // 與第 14 篇的少林寺、再入琅嬛閣、黑白劍神、破廟線結局。
         // 謄一篇就把上限往上推一格，漏掉整篇的話只有這裡看得出來——別的測試都只看單筆。
         var byArticle = Dataset.Events
             .GroupBy(e => e.Article)
@@ -91,7 +92,7 @@ public class ShippedGuideDataTests
 
         Assert.Multiple(() =>
         {
-            foreach (var article in Enumerable.Range(0, 14))
+            foreach (var article in Enumerable.Range(0, 15))
             {
                 Assert.That(
                     byArticle.GetValueOrDefault(article),
@@ -415,7 +416,8 @@ public class ShippedGuideDataTests
     public void 每一個入幫的路口都指回崆峒師徒()
     {
         // 「已經有門派就邀不到」是反向條件，requires 表達不了，只能從入幫那一頭用 locksEvents 指回來。
-        // 第 11 篇兩個小江東路口、第 12 篇丐幫幫主與衡山拜入，四個路口一個都不能漏。
+        // 第 11 篇兩個小江東路口、第 12 篇丐幫幫主與衡山拜入、第 13 篇全真派、第 14 篇少林寺，
+        // 六個路口一個都不能漏。
         var joins = Dataset.Events
             .SelectMany(e => e.Choices)
             .Where(c => c.LocksEvents.Contains("a10-36"))
@@ -423,8 +425,8 @@ public class ShippedGuideDataTests
 
         Assert.That(
             joins,
-            Has.Count.EqualTo(5),
-            "入幫的路口有五個：小江東當幫主、直接入小江東、丐幫當幫主、拜入衡山派、加入全真派");
+            Has.Count.EqualTo(6),
+            "入幫的路口有六個：小江東當幫主、直接入小江東、丐幫當幫主、拜入衡山派、加入全真派、入少林寺");
         Assert.That(
             joins.Where(c => c.LocksEvents.Contains("a12-26")).ToList(),
             Has.Count.EqualTo(3),
@@ -484,6 +486,87 @@ public class ShippedGuideDataTests
             .ToList();
 
         Assert.That(risers.Select(e => e.MoralityAfter), Is.EqualTo(new int?[] { 35 }));
+    }
+
+    [Test]
+    public void 破廟線的分歧點在第_14_篇而且只有一個()
+    {
+        // ValidateRouteOrder 靠這個分歧點判斷「路線專屬事件有沒有排在分歧前面」。
+        // 沒有任何選項填 route 的話那條檢查會靜靜放行，等於白做——所以這裡直接把它釘死。
+        var branches = Dataset.Events
+            .SelectMany(e => e.Choices.Select(c => (Event: e, Choice: c)))
+            .Where(x => x.Choice.Route == "破廟線")
+            .ToList();
+
+        Assert.That(branches, Has.Count.EqualTo(1), "破廟線只從 a14-25 進師兄房間那一個選項分出去");
+        Assert.Multiple(() =>
+        {
+            Assert.That(branches[0].Event.Id, Is.EqualTo("a14-25"));
+            Assert.That(
+                Dataset.Events.Where(e => e.Routes.Contains("破廟線")).ToList(),
+                Has.All.Matches<GuideEvent>(e => e.Order > branches[0].Event.Order),
+                "破廟線專屬的事件都要排在分歧之後");
+        });
+    }
+
+    [Test]
+    public void 個人線結局卡在隊友等級八十()
+    {
+        // 自由字串的屬性名，Requirement 照樣解析得了；前端欄位也是從資料反推的，不必改程式。
+        var personal = Dataset.Events.Single(e => e.Id == "a14-26");
+        var level = personal.Requires.Select(Requirement.Parse).Single();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(level.Stat, Is.EqualTo("等級"));
+            Assert.That(level.Operator, Is.EqualTo(RequirementOperator.AtLeast));
+            Assert.That(level.Value, Is.EqualTo(80));
+            Assert.That(personal.Missable, Is.True);
+        });
+    }
+
+    [Test]
+    public void 上官楠的歸隊路徑掛在羽衣三俠那個三選一上()
+    {
+        // 14.md:215 直接回頭咬 a10-17：救了鬼面書生，上官楠與阿狐就只剩東書線可走。
+        var rescue = Dataset.Events.Single(e => e.Id == "a10-17");
+        var scholar = rescue.Choices.Single(c => c.Text == "救鬼面書生");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(scholar.Locks, Does.Contain("上官楠白鹿洞歸隊"));
+            Assert.That(
+                rescue.Choices.Where(c => c.Unlocks.Contains("上官楠白鹿洞歸隊")).ToList(),
+                Has.Count.EqualTo(2),
+                "救夜妹子與救童老大這兩條才走得到白鹿洞書院");
+        });
+    }
+
+    [Test]
+    public void 少林寺踢館與琅嬛閣藥人都標成錯過型()
+    {
+        // 踢完少林寺就再也進不來，藥人身上那本偷不到就沒有第二次。
+        var oneWay = new[] { "a14-10", "a14-15", "a14-20", "a14-21" }
+            .Select(id => Dataset.Events.Single(e => e.Id == id))
+            .ToList();
+
+        Assert.That(oneWay, Has.All.Matches<GuideEvent>(e => e.Missable));
+        Assert.That(
+            Dataset.Events.Single(e => e.Id == "a14-10").Warning,
+            Does.Contain("再也進不來"));
+    }
+
+    [Test]
+    public void 第_14_篇的道德只加一次()
+    {
+        // 野狐嶺跟野狐翁對話選俠義，35 推到 36。這一篇就這麼一個 +1。
+        var marks = Dataset.Events
+            .Where(e => e.Article == 14 && e.MoralityAfter is not null)
+            .OrderBy(e => e.Order)
+            .Select(e => e.MoralityAfter)
+            .ToArray();
+
+        Assert.That(marks, Is.EqualTo(new int?[] { 36 }));
     }
 
     [Test]
