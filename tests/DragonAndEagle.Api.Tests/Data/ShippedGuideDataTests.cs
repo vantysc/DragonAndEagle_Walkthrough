@@ -78,10 +78,10 @@ public class ShippedGuideDataTests
     }
 
     [Test]
-    public void 第_0_到_10_篇的事件都在()
+    public void 第_0_到_11_篇的事件都在()
     {
-        // 序章、荊襄、三主城、前期隊友、江東，加上第 6–8 篇的江南篇收尾、第 9 篇的中原開章
-        // 與第 10 篇的大天王寺到隊友找回。
+        // 序章、荊襄、三主城、前期隊友、江東，加上第 6–8 篇的江南篇收尾、第 9 篇的中原開章、
+        // 第 10 篇的大天王寺到隊友找回，與第 11 篇的宋王府密信、西域、藏穴谷。
         // 謄一篇就把上限往上推一格，漏掉整篇的話只有這裡看得出來——別的測試都只看單筆。
         var byArticle = Dataset.Events
             .GroupBy(e => e.Article)
@@ -89,7 +89,7 @@ public class ShippedGuideDataTests
 
         Assert.Multiple(() =>
         {
-            foreach (var article in Enumerable.Range(0, 11))
+            foreach (var article in Enumerable.Range(0, 12))
             {
                 Assert.That(
                     byArticle.GetValueOrDefault(article),
@@ -334,6 +334,63 @@ public class ShippedGuideDataTests
 
         Assert.That(reunion, Has.Count.GreaterThanOrEqualTo(8), "隊友找回那一段沒謄進來");
         Assert.That(reunion, Has.All.Matches<GuideEvent>(e => e.Missable));
+    }
+
+    [Test]
+    public void 每一個入幫的路口都接上了大黃狗的期限()
+    {
+        // a10-36 的警告是「一定要趕在加入幫派之前做完」，而入幫的機會散在後面好幾篇。
+        // 期限只寫在 note 裡等於要玩家自己記——第 11 篇每個入得了幫的選項都要把 a10-36
+        // 鎖起來，玩家勾了那個選項才看得到大黃狗已經沒了。
+        var joins = Dataset.Events
+            .Where(e => e.Article == 11)
+            .SelectMany(e => e.Choices)
+            .Where(c => c.LocksEvents.Contains("a10-36"))
+            .ToList();
+
+        Assert.That(joins, Has.Count.EqualTo(2), "第 11 篇有兩個選項會當場入幫：自己當幫主與直接加入");
+        Assert.That(
+            joins,
+            Has.All.Matches<GuideChoice>(c => c.Locks.Contains("大黃狗歸隊")),
+            "鎖掉 a10-36 卻沒說大黃狗拿不到，玩家在收穫那一欄就看不到損失");
+    }
+
+    [Test]
+    public void 華山六個蒲團都靠武理門檻自己浮回待辦()
+    {
+        // 「武理滿 300 再回來」正是使用者說記不住的那一類。RequirementOutcome 是 AND 起來的，
+        // 所以五個蒲團一定要拆成五筆各帶一個門檻——寫成一筆五個 requires 就變成要五項全滿。
+        var cushions = Dataset.Events
+            .Where(e => e.Article == 11 && e.Location == "華山" && e.Requires.Count > 0)
+            .ToList();
+
+        Assert.That(cushions, Has.Count.EqualTo(5));
+        Assert.Multiple(() =>
+        {
+            foreach (var cushion in cushions)
+            {
+                Assert.That(cushion.Requires, Has.Count.EqualTo(1), $"{cushion.Id} 把兩個門檻併在一起了");
+                Assert.That(Requirement.Parse(cushion.Requires[0]).Value, Is.EqualTo(300));
+                Assert.That(cushion.Missable, Is.False, $"{cushion.Id} 標成 missable 就會一直卡在待辦最前面");
+            }
+        });
+    }
+
+    [Test]
+    public void 第_11_篇的道德加到三十一()
+    {
+        // 第 11 篇是連續五個 +1，中間任何一個漏標，後面篇章的道德門檻就全部對不上。
+        var risers = Dataset.Events
+            .Where(e => e.Article == 11)
+            .Where(e => e.MoralityAfter is not null)
+            .OrderBy(e => e.Order)
+            .ToList();
+
+        Assert.That(risers.Select(e => e.MoralityAfter), Is.EqualTo(new int?[] { 27, 28, 29, 30, 31 }));
+        Assert.That(
+            risers,
+            Has.All.Matches<GuideEvent>(e => e.Missable),
+            "道德窗口過了就沒了，每一筆都要標 missable");
     }
 
     [Test]
