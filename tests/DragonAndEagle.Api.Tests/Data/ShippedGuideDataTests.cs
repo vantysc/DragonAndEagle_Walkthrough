@@ -78,10 +78,11 @@ public class ShippedGuideDataTests
     }
 
     [Test]
-    public void 第_0_到_11_篇的事件都在()
+    public void 第_0_到_12_篇的事件都在()
     {
         // 序章、荊襄、三主城、前期隊友、江東，加上第 6–8 篇的江南篇收尾、第 9 篇的中原開章、
-        // 第 10 篇的大天王寺到隊友找回，與第 11 篇的宋王府密信、西域、藏穴谷。
+        // 第 10 篇的大天王寺到隊友找回、第 11 篇的宋王府密信、西域、藏穴谷，
+        // 與第 12 篇的終南山密庫、夜探宋王府、丐幫崆峒衡山三處救援。
         // 謄一篇就把上限往上推一格，漏掉整篇的話只有這裡看得出來——別的測試都只看單筆。
         var byArticle = Dataset.Events
             .GroupBy(e => e.Article)
@@ -89,7 +90,7 @@ public class ShippedGuideDataTests
 
         Assert.Multiple(() =>
         {
-            foreach (var article in Enumerable.Range(0, 12))
+            foreach (var article in Enumerable.Range(0, 13))
             {
                 Assert.That(
                     byArticle.GetValueOrDefault(article),
@@ -391,6 +392,54 @@ public class ShippedGuideDataTests
             risers,
             Has.All.Matches<GuideEvent>(e => e.Missable),
             "道德窗口過了就沒了，每一筆都要標 missable");
+    }
+
+    [Test]
+    public void 丐幫當幫主那條把三個隊友一起關掉()
+    {
+        // 自己當丐幫幫主等於入幫，代價是小啞巴、崆峒師徒、大黃狗一次全沒。
+        // 這三筆散在三篇裡，只有從選項這一頭看才看得出是同一個代價。
+        var chief = Dataset.Events.Single(e => e.Id == "a12-15").Choices
+            .Single(c => c.Text.Contains("當上丐幫幫主"));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(chief.LocksEvents, Does.Contain("a12-18"), "小啞巴收不到");
+            Assert.That(chief.LocksEvents, Does.Contain("a12-26"), "崆峒師徒邀不到");
+            Assert.That(chief.LocksEvents, Does.Contain("a10-36"), "大黃狗歸不了隊");
+        });
+    }
+
+    [Test]
+    public void 每一個入幫的路口都指回崆峒師徒()
+    {
+        // 「已經有門派就邀不到」是反向條件，requires 表達不了，只能從入幫那一頭用 locksEvents 指回來。
+        // 第 11 篇兩個小江東路口、第 12 篇丐幫幫主與衡山拜入，四個路口一個都不能漏。
+        var joins = Dataset.Events
+            .SelectMany(e => e.Choices)
+            .Where(c => c.LocksEvents.Contains("a10-36"))
+            .ToList();
+
+        Assert.That(joins, Has.Count.EqualTo(4), "入幫的路口有四個：小江東當幫主、直接入小江東、丐幫當幫主、拜入衡山派");
+        Assert.That(
+            joins.Where(c => c.LocksEvents.Contains("a12-26")).ToList(),
+            Has.Count.EqualTo(3),
+            "第 12 篇崆峒之前的入幫路口都要指回 a12-26；衡山派在崆峒之後，不算");
+    }
+
+    [Test]
+    public void 第_12_篇的道德加到三十四()
+    {
+        var risers = Dataset.Events
+            .Where(e => e.Article == 12 && e.MoralityAfter is not null)
+            .OrderBy(e => e.Order)
+            .ToList();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(risers.Select(e => e.MoralityAfter), Is.EqualTo(new int?[] { 32, 33, 34 }));
+            Assert.That(risers, Has.All.Matches<GuideEvent>(e => e.Missable), "推道德的選擇都是錯過就沒了");
+        });
     }
 
     [Test]
