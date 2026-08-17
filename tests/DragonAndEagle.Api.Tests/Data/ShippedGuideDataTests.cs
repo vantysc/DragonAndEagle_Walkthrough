@@ -78,11 +78,12 @@ public class ShippedGuideDataTests
     }
 
     [Test]
-    public void 第_0_到_12_篇的事件都在()
+    public void 第_0_到_13_篇的事件都在()
     {
         // 序章、荊襄、三主城、前期隊友、江東，加上第 6–8 篇的江南篇收尾、第 9 篇的中原開章、
         // 第 10 篇的大天王寺到隊友找回、第 11 篇的宋王府密信、西域、藏穴谷，
-        // 與第 12 篇的終南山密庫、夜探宋王府、丐幫崆峒衡山三處救援。
+        // 第 12 篇的終南山密庫、夜探宋王府、丐幫崆峒衡山三處救援，
+        // 與第 13 篇的漠北雪原、寒玉洞、昆彌王墓。
         // 謄一篇就把上限往上推一格，漏掉整篇的話只有這裡看得出來——別的測試都只看單筆。
         var byArticle = Dataset.Events
             .GroupBy(e => e.Article)
@@ -90,7 +91,7 @@ public class ShippedGuideDataTests
 
         Assert.Multiple(() =>
         {
-            foreach (var article in Enumerable.Range(0, 13))
+            foreach (var article in Enumerable.Range(0, 14))
             {
                 Assert.That(
                     byArticle.GetValueOrDefault(article),
@@ -420,11 +421,14 @@ public class ShippedGuideDataTests
             .Where(c => c.LocksEvents.Contains("a10-36"))
             .ToList();
 
-        Assert.That(joins, Has.Count.EqualTo(4), "入幫的路口有四個：小江東當幫主、直接入小江東、丐幫當幫主、拜入衡山派");
+        Assert.That(
+            joins,
+            Has.Count.EqualTo(5),
+            "入幫的路口有五個：小江東當幫主、直接入小江東、丐幫當幫主、拜入衡山派、加入全真派");
         Assert.That(
             joins.Where(c => c.LocksEvents.Contains("a12-26")).ToList(),
             Has.Count.EqualTo(3),
-            "第 12 篇崆峒之前的入幫路口都要指回 a12-26；衡山派在崆峒之後，不算");
+            "第 12 篇崆峒之前的入幫路口都要指回 a12-26；衡山派與全真派排在崆峒之後，不算");
     }
 
     [Test]
@@ -440,6 +444,46 @@ public class ShippedGuideDataTests
             Assert.That(risers.Select(e => e.MoralityAfter), Is.EqualTo(new int?[] { 32, 33, 34 }));
             Assert.That(risers, Has.All.Matches<GuideEvent>(e => e.Missable), "推道德的選擇都是錯過就沒了");
         });
+    }
+
+    [Test]
+    public void 血池那條線的東西全部標成低道德()
+    {
+        // 第 13 篇最好的收穫全部鎖在道德 0 以下，而這條攻略一路推高道德。
+        // 這些不會進待辦（不能把玩家永遠拿不到的門檻掛在那裡），所以只能從配裝表這一頭確認沒漏標。
+        var bloodPool = Dataset.Loadout.Where(i => i.FromEvent is "a13-45" or "a13-46" or "a13-47").ToList();
+
+        Assert.That(bloodPool, Has.Count.EqualTo(7), "霹靂狂刀、天山神芒，加上血池的一個特性與四本蒲團武學");
+        Assert.That(
+            bloodPool.Where(i => i.FromEvent == "a13-47").ToList(),
+            Has.All.Matches<LoadoutItem>(i => i.Requires.Any(r => Requirement.Parse(r).Stat == StatNames.Morality)),
+            "血池那五件都要標出道德門檻，不然玩家會以為順路就拿得到");
+    }
+
+    [Test]
+    public void 老王死了整條漠北線就沒了()
+    {
+        // 小商橋選冷漠不只是道德 −1，老王是真的會死；
+        // 漠北雪原、寒玉洞、終南山全真派都掛在他身上，所以這一筆必須是 missable 加 warning。
+        var xiaoshangqiao = Dataset.Events.Single(e => e.Id == "a13-01");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(xiaoshangqiao.Missable, Is.True);
+            Assert.That(xiaoshangqiao.Warning, Is.Not.Null.And.Contains("老王"));
+            Assert.That(xiaoshangqiao.Choices.Where(c => c.Recommended).ToList(), Has.Count.EqualTo(1));
+        });
+    }
+
+    [Test]
+    public void 第_13_篇的道德只加一次()
+    {
+        var risers = Dataset.Events
+            .Where(e => e.Article == 13 && e.MoralityAfter is not null)
+            .OrderBy(e => e.Order)
+            .ToList();
+
+        Assert.That(risers.Select(e => e.MoralityAfter), Is.EqualTo(new int?[] { 35 }));
     }
 
     [Test]
