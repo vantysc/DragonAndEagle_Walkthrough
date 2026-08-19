@@ -78,7 +78,7 @@ public class ShippedGuideDataTests
     }
 
     [Test]
-    public void 第_0_到_18_篇的事件都在()
+    public void 第_0_到_19_篇的事件都在()
     {
         // 序章、荊襄、三主城、前期隊友、江東，加上第 6–8 篇的江南篇收尾、第 9 篇的中原開章、
         // 第 10 篇的大天王寺到隊友找回、第 11 篇的宋王府密信、西域、藏穴谷，
@@ -86,7 +86,7 @@ public class ShippedGuideDataTests
         // 第 13 篇的漠北雪原、寒玉洞、昆彌王墓，
         // 第 14 篇的少林寺、再入琅嬛閣、黑白劍神、破廟線結局，
         // 第 15 篇的全真線、東書線，第 16 篇的少林寺線、小江東線，
-        // 第 17 篇的衡山線，與第 18 篇的北孤線。
+        // 第 17 篇的衡山線、第 18 篇的北孤線，與第 19 篇的西博線。
         // 謄一篇就把上限往上推一格，漏掉整篇的話只有這裡看得出來——別的測試都只看單筆。
         var byArticle = Dataset.Events
             .GroupBy(e => e.Article)
@@ -94,7 +94,7 @@ public class ShippedGuideDataTests
 
         Assert.Multiple(() =>
         {
-            foreach (var article in Enumerable.Range(0, 19))
+            foreach (var article in Enumerable.Range(0, 20))
             {
                 Assert.That(
                     byArticle.GetValueOrDefault(article),
@@ -136,14 +136,15 @@ public class ShippedGuideDataTests
         // 反過來的方向不成立，別加：攻略會在路過時先提「這個要道德 10，後面再回來」，
         // 所以高門檻的事件本來就會出現在低道德期中間（例如 a02-09 的李大路）。
         //
-        // 唯一的例外是第 18 篇的「世世恨生丸」（a18-16）：北孤只看當下的道德，而丸子讓玩家
-        // 在原地把道德一路砍回 5 以下，把三本劍法一次收齊。那是攻略刻意設計的回頭路，不是漏標。
+        // 例外從第 18 篇開始：「世世恨生丸」（a18-01、a18-16）讓玩家在原地把道德砍回 5 以下，
+        // 道德從此不再是單向的。北孤的三本劍法與整條西博線（入門就要道德 ≤5）都建立在這件事上，
+        // 所以這條檢查只管第 0–17 篇——那段期間丸子還沒備好，走過去就真的回不來。
         var pivot = Dataset.MoralityCheckpoints.Single(c => c.Id == "m03-低道德期結束");
-        string[] loweredByPill = ["a18-14", "a18-15"];
+        const int pillArticle = 18;
 
         var stragglers = Dataset.Events
             .Where(e => e.Order > pivot.Order
-                && !loweredByPill.Contains(e.Id)
+                && e.Article < pillArticle
                 && RequiresMoralityAtMost(e, 5))
             .Select(e => e.Id)
             .ToList();
@@ -426,7 +427,7 @@ public class ShippedGuideDataTests
         // 「已經有門派就邀不到」是反向條件，requires 表達不了，只能從入幫那一頭用 locksEvents 指回來。
         // 第 11 篇兩個小江東路口、第 12 篇丐幫幫主與衡山拜入、第 13 篇全真派、第 14 篇少林寺，
         // 加上第 15 篇正式拜師的全真與東書、第 16 篇的少林與小江東、第 17 篇的衡山、
-        // 第 18 篇的北孤。一個都不能漏。
+        // 第 18 篇的北孤、第 19 篇的西博。一個都不能漏。
         var joins = Dataset.Events
             .SelectMany(e => e.Choices)
             .Where(c => c.LocksEvents.Contains("a10-36"))
@@ -434,10 +435,11 @@ public class ShippedGuideDataTests
 
         Assert.That(
             joins,
-            Has.Count.EqualTo(12),
+            Has.Count.EqualTo(13),
             "入幫的路口：小江東當幫主、直接入小江東、丐幫當幫主、拜入衡山派、"
                 + "第 13 篇加入全真派、入少林寺，加上第 15 篇正式拜師的全真與東書、"
-                + "第 16 篇的拜入少林與加入小江東、第 17 篇的拜入衡山派、第 18 篇的拜師北孤");
+                + "第 16 篇的拜入少林與加入小江東、第 17 篇的拜入衡山派、第 18 篇的拜師北孤、"
+                + "第 19 篇的拜師西博");
         Assert.That(
             joins.Where(c => c.LocksEvents.Contains("a12-26")).ToList(),
             Has.Count.EqualTo(3),
@@ -721,6 +723,60 @@ public class ShippedGuideDataTests
                 Is.True,
                 "廚娘劍法只從這一題出來");
             Assert.That(prerequisite.Missable, Is.True);
+        });
+    }
+
+    [Test]
+    public void 第_19_篇除了拜師之前的幾筆之外都標了路線()
+    {
+        var unrouted = Dataset.Events
+            .Where(e => e.Article == 19 && e.Routes.Count == 0)
+            .Select(e => e.Id)
+            .ToList();
+
+        Assert.That(
+            unrouted,
+            Is.EquivalentTo(new[]
+            {
+                "a19-01", "a19-02", "a19-03", "a19-04", "a19-05", "a19-06",
+            }),
+            "不分路線的是壓道德、邪門根基、八封信前置、密室石獅子、門口偷東西，以及分歧點本身");
+    }
+
+    [Test]
+    public void 西博線的入門條件在分歧之前就講清楚了()
+    {
+        // 這條線是邪線專用：道德一旦沒壓下來，走到門口才發現進不去就太晚了。
+        // 所以「道德 ≤5」跟【邪門根基】兩件事都必須排在拜師那一筆之前。
+        var morality = Dataset.Events.Single(e => e.Id == "a19-01");
+        var root = Dataset.Events.Single(e => e.Id == "a19-02");
+        var join = Dataset.Events.Single(e => e.Id == "a19-06");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(morality.Requires, Is.EquivalentTo(new[] { "道德≤5" }));
+            Assert.That(morality.Order, Is.LessThan(join.Order));
+            Assert.That(root.Order, Is.LessThan(join.Order));
+            Assert.That(
+                join.Choices.Single().Route,
+                Is.EqualTo("西博線"));
+        });
+    }
+
+    [Test]
+    public void 西廟結局的兩個選項對得起來()
+    {
+        // 第 19 篇最後那一問是唯一結算畫面不同的結局的入口。感化那條給、取代那條鎖，
+        // 兩邊要對得上，否則驗證器只看得出「locks 找不到對應的 unlocks」而看不出方向反了。
+        var finale = Dataset.Events.Single(e => e.Id == "a19-24");
+        var mercy = finale.Choices.Single(c => c.Unlocks.Contains("西廟結局"));
+        var duel = finale.Choices.Single(c => c.Locks.Contains("西廟結局"));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(mercy.Recommended, Is.True, "感化才走得到西廟");
+            Assert.That(duel.Recommended, Is.False);
+            Assert.That(finale.Missable, Is.True);
         });
     }
 

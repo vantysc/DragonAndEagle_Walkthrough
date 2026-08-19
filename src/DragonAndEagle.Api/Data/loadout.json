@@ -1503,6 +1503,161 @@
     "endgame": true
   },
   {
+    "id": "琅環閣門人",
+    "category": "特性",
+    "fromEvent": "a19-06",
+    "routes": ["西博線"],
+    "advice": "拜西博為師就給。入門條件是道德 5 以下加特性【邪門根基】——這條線從頭到尾都靠「世世恨生丸」把道德壓著。",
+    "endgame": true
+  },
+  {
+    "id": "白蟒劍法",
+    "category": "武功",
+    "fromEvent": "a19-07",
+    "routes": ["西博線"],
+    "trait": "白莽抽髓式",
+    "advice": "入門三禮之一。跟密室石獅子那本《白蟒軟劍法》不是同一本。",
+    "endgame": true
+  },
+  {
+    "id": "酒仙望月掌",
+    "category": "武功",
+    "fromEvent": "a19-07",
+    "routes": ["西博線"],
+    "trait": "酒仙望月式",
+    "advice": "分類不是醉酒武學，卻一樣吃醉酒度越高傷害越高——酒藝有練的話這本很值。",
+    "endgame": true
+  },
+  {
+    "id": "玲瓏骰子噬骨爪",
+    "category": "武功",
+    "fromEvent": "a19-07",
+    "routes": ["西博線"],
+    "trait": "玲瓏骰子",
+    "advice": "六脈中衝一指凌空的七號位件（指法傷害 +20、連擊 +5%、閃避 +5%、內傷時 50% 暈眩）。七號位不是關鍵位，九號位還要飛火流空式那一組。",
+    "endgame": true
+  },
+  {
+    "id": "同消萬古愁雲劍",
+    "category": "武功",
+    "fromEvent": "a19-09",
+    "routes": ["西博線"],
+    "requires": ["身法≥28"],
+    "advice": "把自己身上的 debuff 轉移給敵人。單看是玩具，配【地獄蓮華】（a19-17）無視《血魔大法》的損益、再把損益丟給對手，才是這條線真正的打法。",
+    "endgame": true
+  },
+  {
+    "id": "奔流到海復回掌",
+    "category": "武功",
+    "fromEvent": "a19-09",
+    "routes": ["西博線"],
+    "requires": ["身法≥28"],
+    "advice": "吸收 debuff。跟同消萬古愁雲劍同一次給，本身沒特性。",
+    "endgame": true
+  },
+  {
+    "id": "削筋斷骨逆轉陰陽",
+    "category": "特性",
+    "fromEvent": "a19-10",
+    "routes": ["西博線"],
+    "advice": "點「修習禁術」拿的。介面說會廢除所有武學重生，那段沒實裝，放心點。",
+    "endgame": true
+  },
+  {
+    "id": "玄冥幻陰指",
+    "category": "武功",
+    "fromEvent": "a19-11",
+    "routes": ["西博線"],
+    "advice": "跛長老直接給，帶特性。他自己的【瘸腿】也能加傷，兩者搭得上。",
+    "endgame": true
+  },
+  {
+    "id": "無形碧磷腐屍功",
+    "category": "武功",
+    "fromEvent": "a19-12",
+    "routes": ["西博線"],
+    "requires": ["根骨≥26"],
+    "advice": "無特性。異常狀態流的補牌，配同消萬古愁雲劍的轉移用。",
+    "endgame": true
+  },
+  {
+    "id": "天蠶神掌",
+    "category": "武功",
+    "fromEvent": "a19-13",
+    "routes": ["西博線"],
+    "trait": "天蠶訣",
+    "advice": "啞長老給的。他的【腹語術】能增傷。",
+    "endgame": true
+  },
+  {
+    "id": "花開兩面",
+    "category": "特性",
+    "fromEvent": "a19-14",
+    "routes": ["西博線"],
+    "advice": "帶「脈經」找啞長老。無執無我無相涅槃的七號位件（另一件是少林的明心見性）。脈經只有一本，全真的《上陽指決》（a15-08）與小江東的【巧簧如絲】（a16-45）也在搶。",
+    "endgame": true
+  },
+  {
+    "id": "三陰蜈蚣抽髓劍",
+    "category": "武功",
+    "fromEvent": "a19-16",
+    "routes": ["西博線"],
+    "advice": "盲長老給的，帶特性但等級偏低而且降防。收藏成分居多。",
+    "endgame": true
+  },
+  {
+    "id": "地獄蓮華",
+    "category": "特性",
+    "fromEvent": "a19-17",
+    "routes": ["西博線"],
+    "advice": "整條西博線的關鍵：帶著它《血魔大法》那類武學的損益全部無視。出門往右找藥人，大師兄會出來給。",
+    "endgame": true
+  },
+  {
+    "id": "天顛地倒星宿逆旋功",
+    "category": "武功",
+    "fromEvent": "a19-19",
+    "routes": ["西博線"],
+    "requires": ["道德≤4"],
+    "advice": "藥人洞裡領悟的十星武學，帶特性【星宿逆旋】。這一路道德本來就壓著，順手拿。",
+    "endgame": true
+  },
+  {
+    "id": "佛魔之間",
+    "category": "特性",
+    "fromEvent": "a19-20",
+    "routes": ["西博線"],
+    "advice": "帶「摩柯摩耶經」（少林寺藏經閣，a16-25）找破長老。無執無我無相涅槃的九號位邪門那一件，另一件是少林的法身金剛。",
+    "endgame": true
+  },
+  {
+    "id": "攝魂大法",
+    "category": "武功",
+    "fromEvent": "a19-21",
+    "routes": ["西博線"],
+    "requires": ["特殊≥180"],
+    "trait": "移魂換影",
+    "advice": "攻擊帶 5% 機率恐懼。玩具，但很有意思。",
+    "endgame": true
+  },
+  {
+    "id": "道藏九陰爪",
+    "category": "武功",
+    "fromEvent": "a19-22",
+    "routes": ["西博線"],
+    "requires": ["指力≥180"],
+    "advice": "就是九陰白骨爪。帶特性，等級只有 9 偏低，效果是引爆走火入魔。",
+    "endgame": true
+  },
+  {
+    "id": "盡滅暗道化九陰",
+    "category": "武功",
+    "fromEvent": "a19-23",
+    "routes": ["西博線"],
+    "advice": "就是九陰真經。要道德真的低於 0 才給，不是 5 以下就算——這裡別忘了再嗑一顆丸子。",
+    "endgame": true
+  },
+  {
     "id": "少林心法",
     "category": "心法",
     "fromEvent": "a04-17",
