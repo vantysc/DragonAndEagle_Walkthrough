@@ -792,3 +792,72 @@ select {
     text-align: right;
   }
 }
+
+/* ── 搜尋 ───────────────────────────────────────────── */
+
+.search-input {
+  font: inherit;
+  /* 16px 以下 iOS Safari 會在聚焦時自動放大整頁 */
+  font-size: 16px;
+  width: 100%;
+  max-width: 420px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text-h);
+}
+
+.results-head {
+  margin: 32px 0 12px;
+}
+
+.hit-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.hit {
+  padding: 12px 16px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+}
+
+.hit-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 17px;
+}
+
+.hit-where {
+  margin-top: 4px;
+  font-size: 14px;
+}
+
+.hit-text {
+  margin-top: 6px;
+  font-size: 15px;
+  /* 原文段落照登，裡面的換行是作者自己斷的，留著比較好讀 */
+  white-space: pre-wrap;
+}
+
+.hit-more {
+  margin-top: 12px;
+  font-size: 15px;
+}
+
+/* 從搜尋連過來時，命中的字要標出來，而且捲過去不能被固定頁首蓋住 */
+mark.hit {
+  scroll-margin-top: 72px;
+  padding: 0 2px;
+  border-radius: 3px;
+  background: var(--accent-bg);
+  color: var(--accent);
+  font-weight: 600;
+}

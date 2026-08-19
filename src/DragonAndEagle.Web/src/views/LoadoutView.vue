@@ -85,11 +85,11 @@ const emptied = computed(() => {
 
     <template v-else>
       <p v-if="!groups.length" class="status">
-        這個條件下還沒有東西——已謄寫的五篇裡沒有這條路線專屬的配裝。
+        這個條件下沒有東西——這條路線沒有專屬的配裝，把上面的條件放寬看看。
       </p>
 
       <p v-else-if="emptied.length" class="coverage">
-        目前的條件下一件{{ emptied.join('、') }}都沒有。前五篇裡是有的，只是全被上面那兩個
+        目前的條件下一件{{ emptied.join('、') }}都沒有。整份表裡是有的，只是全被上面那兩個
         條件篩掉了——把篩選放寬就看得到。
       </p>
 

@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, onMounted } from 'vue'
-import { RouterLink } from 'vue-router'
+import { computed, onMounted, ref, watch } from 'vue'
+import { RouterLink, useRoute } from 'vue-router'
 import { fetchArticle } from '@/api/articles'
+import { highlight } from '@/lib/highlight'
 import { locationsOf, toHtml } from '@/lib/markdown'
 import { useAsync } from '@/lib/useAsync'
 import { useArticlesStore } from '@/stores/articles'
@@ -19,6 +20,31 @@ const { data: article, error, pending } = useAsync(() => fetchArticle(current.va
 const html = computed(() => (article.value ? toHtml(article.value.body) : ''))
 const locations = computed(() => (article.value ? locationsOf(article.value.body) : []))
 const neighbours = computed(() => store.neighbours(current.value))
+
+const route = useRoute()
+const prose = ref<HTMLElement | null>(null)
+
+/**
+ * 正文一畫出來就標記命中並捲過去。
+ *
+ * 順帶修掉一個既有的問題：正文是非同步載入的，冷開 `/articles/7#loc-3` 時 router 的
+ * `scrollBehavior` 早在正文存在之前就跑完了，錨點只有站內熱跳轉才有效。這裡補上。
+ */
+watch(
+  [html, prose],
+  () => {
+    const el = prose.value
+    if (!el || !html.value) return
+
+    const hit = highlight(el, String(route.query.q ?? ''))
+
+    const target = hit ?? (route.hash ? document.querySelector(route.hash) : null)
+
+    // jsdom 沒有 scrollIntoView，測試裡照呼叫會炸成 unhandled rejection
+    target?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
+  },
+  { flush: 'post' },
+)
 </script>
 
 <template>
@@ -52,7 +78,7 @@ const neighbours = computed(() => store.neighbours(current.value))
         原文是自己抓下來存檔的純 markdown，裡面一個 HTML 標記都沒有（API 那邊有測試守著），
         所以這裡直接 v-html，不再多掛一層淨化。哪天原文來源換了，那個測試會先紅。
       -->
-      <div class="prose" v-html="html" />
+      <div ref="prose" class="prose" v-html="html" />
     </template>
 
     <nav class="pager">

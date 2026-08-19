@@ -20,9 +20,9 @@ const article: Article = {
 
 const fetchMock = vi.fn()
 
-async function render(number = '1') {
+async function render(number = '1', query = '') {
   const router = createRouter({ history: createMemoryHistory(), routes })
-  await router.push(`/articles/${number}`)
+  await router.push(`/articles/${number}${query}`)
   await router.isReady()
 
   const wrapper = mount(ArticleView, {
@@ -77,6 +77,20 @@ describe('原文頁', () => {
 
     const links = wrapper.findAll('.pager a')
     expect(links.map((l) => l.attributes('href'))).toEqual(['/articles/0', '/articles/2'])
+  })
+
+  it('從搜尋帶著關鍵字進來會標出命中', async () => {
+    const wrapper = await render('1', '?q=官兵')
+
+    const marks = wrapper.findAll('.prose mark.hit')
+    expect(marks).toHaveLength(1)
+    expect(marks[0].text()).toBe('官兵')
+  })
+
+  it('沒帶關鍵字就一個 mark 都不加', async () => {
+    const wrapper = await render()
+
+    expect(wrapper.findAll('.prose mark')).toHaveLength(0)
   })
 
   it('讀不到那篇就說是哪一篇讀不到', async () => {

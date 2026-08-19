@@ -8,7 +8,7 @@ import type {
   PlannedEvent,
 } from '@/api/plan'
 import PlanEventCard from '@/components/PlanEventCard.vue'
-import PlanSection from '@/components/PlanSection.vue'
+import CollapsibleSection from '@/components/CollapsibleSection.vue'
 import { useProgressStore } from '@/stores/progress'
 
 const progress = useProgressStore()
@@ -437,7 +437,7 @@ function onReset(): void {
 
         <p v-if="!worthShowing.length" class="status">這周目該做的都勾完了。</p>
 
-        <PlanSection
+        <CollapsibleSection
           v-for="leg in legs"
           :key="leg.key"
           :title="leg.region"
@@ -460,9 +460,9 @@ function onReset(): void {
               @toggle="progress.toggleCompleted(planned.event)"
             />
           </div>
-        </PlanSection>
+        </CollapsibleSection>
 
-        <PlanSection
+        <CollapsibleSection
           v-if="openingSteps.length"
           title="開局設定"
           :count="openingSteps.length"
@@ -480,9 +480,9 @@ function onReset(): void {
             :completed="false"
             @toggle="progress.toggleCompleted(planned.event)"
           />
-        </PlanSection>
+        </CollapsibleSection>
 
-        <PlanSection
+        <CollapsibleSection
           v-if="chores.length"
           title="順手的雜事"
           :count="chores.length"
@@ -500,13 +500,13 @@ function onReset(): void {
             :completed="false"
             @toggle="progress.toggleCompleted(planned.event)"
           />
-        </PlanSection>
+        </CollapsibleSection>
       </section>
 
       <section v-if="deferred.length" class="panel">
         <h2>先不用管</h2>
 
-        <PlanSection
+        <CollapsibleSection
           v-if="waiting.length"
           title="等條件到了"
           :count="waiting.length"
@@ -524,9 +524,9 @@ function onReset(): void {
             :completed="false"
             @toggle="progress.toggleCompleted(planned.event)"
           />
-        </PlanSection>
+        </CollapsibleSection>
 
-        <PlanSection
+        <CollapsibleSection
           v-if="remembered.length"
           title="先記著"
           :count="remembered.length"
@@ -544,7 +544,7 @@ function onReset(): void {
             :completed="false"
             @toggle="progress.toggleCompleted(planned.event)"
           />
-        </PlanSection>
+        </CollapsibleSection>
       </section>
 
       <details v-if="progress.completed.length" class="panel">

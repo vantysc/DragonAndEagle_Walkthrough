@@ -19,6 +19,11 @@ export const routes: RouteRecordRaw[] = [
     component: () => import('@/views/LoadoutView.vue'),
   },
   {
+    path: '/search',
+    name: 'search',
+    component: () => import('@/views/SearchView.vue'),
+  },
+  {
     path: '/articles/:number(\\d+)',
     name: 'article',
     component: () => import('@/views/ArticleView.vue'),

@@ -10,6 +10,7 @@ import { RouterLink, RouterView } from 'vue-router'
       </RouterLink>
       <RouterLink :to="{ name: 'plan' }">進度追蹤</RouterLink>
       <RouterLink :to="{ name: 'loadout' }">配裝表</RouterLink>
+      <RouterLink :to="{ name: 'search' }">搜尋</RouterLink>
     </nav>
   </header>
 
