@@ -61,6 +61,7 @@ builder.Services.AddSingleton<MoralityTimeline>();
 builder.Services.AddSingleton<RequirementEvaluator>();
 builder.Services.AddSingleton<DeferralRule>();
 builder.Services.AddSingleton<LoadoutAdvisor>();
+builder.Services.AddSingleton<GuideSearch>();
 
 var app = builder.Build();
 
@@ -82,6 +83,10 @@ var loadoutEntries = dataset.Loadout
         return new LoadoutEntry(item, source.Title, source.Article);
     })
     .ToList();
+
+// 搜尋回的配裝要跟 /api/loadout 長得一模一樣（前端同一個元件在畫），所以共用上面那份，
+// 不另外投影一次
+var loadoutById = loadoutEntries.ToDictionary(e => e.Item.Id);
 
 var eventsETag = ETagOf(dataset.InOrder, jsonOptions);
 var loadoutETag = ETagOf(loadoutEntries, jsonOptions);
@@ -119,6 +124,19 @@ app.MapGet("/api/vocabulary", (GuideDataset data) => data.Vocabulary)
 // 配裝區塊都吃這包。
 app.MapGet("/api/loadout", (HttpRequest request) => Cacheable(request, loadoutETag, loadoutEntries))
     .WithName("GetLoadout");
+
+// 全站搜尋。q 空白時回空結果而不是 400——前端輸入框一清空就是這個狀態，那不是錯誤。
+app.MapGet("/api/search", (string? q, GuideSearch search) =>
+{
+    var results = search.Search(q);
+
+    return new SearchResponse(
+        Query: q?.Trim() ?? "",
+        Articles: results.Articles,
+        Events: results.Events,
+        Loadout: [.. results.Loadout.Select(i => loadoutById[i.Id])]);
+})
+    .WithName("Search");
 
 app.MapGet("/api/articles", (ArticleLibrary articles) => articles.Summaries)
     .WithName("GetArticles");
