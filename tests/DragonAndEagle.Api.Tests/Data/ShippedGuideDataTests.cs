@@ -78,14 +78,14 @@ public class ShippedGuideDataTests
     }
 
     [Test]
-    public void 第_0_到_15_篇的事件都在()
+    public void 第_0_到_16_篇的事件都在()
     {
         // 序章、荊襄、三主城、前期隊友、江東，加上第 6–8 篇的江南篇收尾、第 9 篇的中原開章、
         // 第 10 篇的大天王寺到隊友找回、第 11 篇的宋王府密信、西域、藏穴谷，
         // 第 12 篇的終南山密庫、夜探宋王府、丐幫崆峒衡山三處救援，
         // 第 13 篇的漠北雪原、寒玉洞、昆彌王墓，
         // 第 14 篇的少林寺、再入琅嬛閣、黑白劍神、破廟線結局，
-        // 與第 15 篇的全真線、東書線。
+        // 第 15 篇的全真線、東書線，與第 16 篇的少林寺線、小江東線。
         // 謄一篇就把上限往上推一格，漏掉整篇的話只有這裡看得出來——別的測試都只看單筆。
         var byArticle = Dataset.Events
             .GroupBy(e => e.Article)
@@ -93,7 +93,7 @@ public class ShippedGuideDataTests
 
         Assert.Multiple(() =>
         {
-            foreach (var article in Enumerable.Range(0, 16))
+            foreach (var article in Enumerable.Range(0, 17))
             {
                 Assert.That(
                     byArticle.GetValueOrDefault(article),
@@ -418,7 +418,7 @@ public class ShippedGuideDataTests
     {
         // 「已經有門派就邀不到」是反向條件，requires 表達不了，只能從入幫那一頭用 locksEvents 指回來。
         // 第 11 篇兩個小江東路口、第 12 篇丐幫幫主與衡山拜入、第 13 篇全真派、第 14 篇少林寺，
-        // 加上第 15 篇正式拜師的全真與東書。一個都不能漏。
+        // 加上第 15 篇正式拜師的全真與東書、第 16 篇的少林與小江東。一個都不能漏。
         var joins = Dataset.Events
             .SelectMany(e => e.Choices)
             .Where(c => c.LocksEvents.Contains("a10-36"))
@@ -426,9 +426,10 @@ public class ShippedGuideDataTests
 
         Assert.That(
             joins,
-            Has.Count.EqualTo(8),
+            Has.Count.EqualTo(10),
             "入幫的路口：小江東當幫主、直接入小江東、丐幫當幫主、拜入衡山派、"
-                + "第 13 篇加入全真派、入少林寺，加上第 15 篇正式拜師的全真與東書");
+                + "第 13 篇加入全真派、入少林寺，加上第 15 篇正式拜師的全真與東書、"
+                + "第 16 篇的拜入少林與加入小江東");
         Assert.That(
             joins.Where(c => c.LocksEvents.Contains("a12-26")).ToList(),
             Has.Count.EqualTo(3),
@@ -540,6 +541,76 @@ public class ShippedGuideDataTests
                 article15,
                 Has.None.Matches<GuideEvent>(e => e.Routes.Count > 1),
                 "第 15 篇的兩條線互斥，沒有一筆同時屬於兩條");
+        });
+    }
+
+    [Test]
+    public void 第_16_篇除了共通的幾筆之外都標了路線()
+    {
+        var unrouted = Dataset.Events
+            .Where(e => e.Article == 16 && e.Routes.Count == 0)
+            .Select(e => e.Id)
+            .ToList();
+
+        Assert.That(
+            unrouted,
+            Is.EquivalentTo(new[] { "a16-01", "a16-02", "a16-03", "a16-04", "a16-32" }),
+            "不分路線的只有：入少林之前限定的那兩件、偷卷軸與踢館，以及兩個分歧點本身");
+    }
+
+    [Test]
+    public void 少林與小江東的事件各自只屬於自己那條線()
+    {
+        var article16 = Dataset.Events.Where(e => e.Article == 16).ToList();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                article16.Where(e => e.Routes.Contains("少林寺線")).ToList(),
+                Has.Count.EqualTo(27),
+                "少林寺線從入門三書到退門共 27 件（分歧點 a16-04 本身不算）");
+            Assert.That(
+                article16.Where(e => e.Routes.Contains("小江東線")).ToList(),
+                Has.Count.EqualTo(19),
+                "小江東線從當幫主到退門共 19 件（分歧點 a16-32 本身不算）");
+            Assert.That(
+                article16,
+                Has.None.Matches<GuideEvent>(e => e.Routes.Count > 1),
+                "第 16 篇的兩條線互斥，沒有一筆同時屬於兩條");
+        });
+    }
+
+    [Test]
+    public void 入少林之前限定的那兩件都標了_missable()
+    {
+        // 16.md:42-43 特別點名的兩件：入門之後虛通會擋住塔上那本經，
+        // 空空的酒藝對話則會被門派對話覆蓋。錯過就是這一輪沒有了。
+        var beforeJoining = Dataset.Events
+            .Where(e => e.Id is "a16-01" or "a16-02")
+            .ToList();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(beforeJoining, Has.Count.EqualTo(2));
+            Assert.That(beforeJoining, Has.All.Matches<GuideEvent>(e => e.Missable));
+            Assert.That(
+                beforeJoining,
+                Has.All.Matches<GuideEvent>(e => e.Order < 7590),
+                "兩件都要排在拜入少林（a16-04）之前，玩家才來得及做");
+        });
+    }
+
+    [Test]
+    public void 加入小江東才收得回鬼手與宮商羽()
+    {
+        // 第 4、7、10、11 篇一路鋪的伏筆全落在這一步：離隊的那兩位只有小江東線收得回來。
+        var join = Dataset.Events.Single(e => e.Id == "a16-32").Choices.Single();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(join.Route, Is.EqualTo("小江東線"));
+            Assert.That(join.Unlocks, Is.EquivalentTo(new[] { "鬼手歸隊", "宮商羽歸隊" }));
+            Assert.That(join.LocksEvents, Does.Contain("a10-36"), "入幫就收不到大黃狗");
         });
     }
 

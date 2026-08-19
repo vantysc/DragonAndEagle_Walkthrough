@@ -987,6 +987,282 @@
     "endgame": true
   },
   {
+    "id": "須彌三十三重天",
+    "category": "武功",
+    "fromEvent": "a16-06",
+    "requires": ["拳掌≥160"],
+    "routes": ["少林寺線"],
+    "trait": "掌藏須彌",
+    "advice": "方丈給的，號稱 10% 機率秒殺。特性不入連鎖，但那是 30 級的特性，屬性加得非常兇。",
+    "endgame": true
+  },
+  {
+    "id": "明心見性",
+    "category": "特性",
+    "fromEvent": "a16-07",
+    "requires": ["道德≥28"],
+    "routes": ["少林寺線"],
+    "advice": "不用學武功，道德 28 找方丈就給。佛家連鎖七號位，同時也是特殊連鎖七號位的選項——一個特性吃兩條連鎖，少林這一線先拿它。",
+    "endgame": true
+  },
+  {
+    "id": "無執無我大力金剛掌",
+    "category": "武功",
+    "fromEvent": "a16-08",
+    "routes": ["少林寺線"],
+    "trait": "禮敬如來",
+    "advice": "拳掌頂級。前提是「金剛般若波羅蜜經」已經在身上——那本必須趕在入少林之前拿（a16-01），入門後虛通會擋著。",
+    "endgame": true
+  },
+  {
+    "id": "無相萬劫指",
+    "category": "武功",
+    "fromEvent": "a16-10",
+    "routes": ["少林寺線"],
+    "trait": "劫陽熾炎式",
+    "advice": "木人巷打完就給。特性入指法／拳掌解鎖，也是特殊連鎖「炎炎祛厄定珠降魔」七號位的選項。",
+    "endgame": true
+  },
+  {
+    "id": "少林燃木刀",
+    "category": "武功",
+    "fromEvent": "a16-11",
+    "routes": ["少林寺線"],
+    "trait": "佛刀燃木法",
+    "advice": "銅人巷打完就給。特性不入連鎖，但火焰地形是強制百分比扣血，打 boss 特別快。",
+    "endgame": true
+  },
+  {
+    "id": "達摩劍法",
+    "category": "武功",
+    "fromEvent": "a16-12",
+    "routes": ["少林寺線"],
+    "trait": "心頌破相",
+    "advice": "金人巷打完就給。特性不入連鎖。",
+    "endgame": false
+  },
+  {
+    "id": "弒佛滅道大慈大悲棍",
+    "category": "武功",
+    "fromEvent": "a16-14",
+    "requires": ["棍杖≥180"],
+    "routes": ["少林寺線"],
+    "trait": "四相劈空",
+    "advice": "虛通給的，棍杖頂到 180 再去對話。特性不入連鎖。",
+    "endgame": true
+  },
+  {
+    "id": "法身金剛",
+    "category": "特性",
+    "fromEvent": "a16-15",
+    "requires": ["定力≥28"],
+    "routes": ["少林寺線"],
+    "advice": "佛家連鎖「無執無我無相涅槃」九號位的關鍵組件，配一號位的佛家根基與七號位的明心見性。走佛門的話這一條是核心。",
+    "endgame": true
+  },
+  {
+    "id": "一指禪訣",
+    "category": "武功",
+    "fromEvent": "a16-16",
+    "requires": ["指法≥160"],
+    "routes": ["少林寺線"],
+    "advice": "菜園老僧給。除了指法 160，還必須有佛家根基才觸發對話——遊戲裡的提示沒寫這一條。",
+    "endgame": true
+  },
+  {
+    "id": "醉生夢死一斛瑤光",
+    "category": "武功",
+    "fromEvent": "a16-18",
+    "routes": ["少林寺線"],
+    "advice": "頂級酒藝武學，只有少室山孤兒模版拿得到。它是酒藝連鎖九號位「不自覺之境」的唯一來源，別的開局目前湊不齊那條連鎖。",
+    "endgame": true
+  },
+  {
+    "id": "空空奇蹟",
+    "category": "特性",
+    "fromEvent": "a16-19",
+    "routes": ["少林寺線"],
+    "advice": "跟掛名師傅空空學強化兵刃法就給，沒有門檻。",
+    "endgame": true
+  },
+  {
+    "id": "金剛破衲功",
+    "category": "武功",
+    "fromEvent": "a16-21",
+    "requires": ["特殊≥160"],
+    "routes": ["少林寺線"],
+    "trait": "破衲金剛身",
+    "advice": "藏經閣拿的，根骨 28 好像也吃得到。特性不入連鎖。",
+    "endgame": true
+  },
+  {
+    "id": "百單八念珠伏魔功",
+    "category": "武功",
+    "fromEvent": "a16-22",
+    "requires": ["特殊≥180"],
+    "routes": ["少林寺線"],
+    "trait": "定珠降魔",
+    "advice": "要帶著昆彌王墓的「波斯古經阿維斯陀」去藏經閣換。特性入特殊連鎖「炎炎祛厄定珠降魔」九號位——整條連鎖的組件全在少林這一篇裡。",
+    "endgame": true
+  },
+  {
+    "id": "黑麵如來",
+    "category": "特性",
+    "fromEvent": "a16-23",
+    "requires": ["根骨≥28"],
+    "routes": ["少林寺線"],
+    "advice": "藏經閣同一個和尚給的最後一樣，順手拿。",
+    "endgame": true
+  },
+  {
+    "id": "易筋經",
+    "category": "心法",
+    "fromEvent": "a16-26",
+    "requires": ["輕功≥500"],
+    "routes": ["少林寺線"],
+    "trait": "無始鍾氣",
+    "advice": "佛像下面，輕功 500 才拿得到，而且要先開密道（a16-20）繞進藏經閣。輕功沒到就先去補，這是少林線最容易漏的一對。",
+    "endgame": true
+  },
+  {
+    "id": "洗髓經",
+    "category": "心法",
+    "fromEvent": "a16-26",
+    "requires": ["輕功≥500"],
+    "routes": ["少林寺線"],
+    "trait": "凡聖同歸",
+    "advice": "跟易筋經同一個位置。特性把數值變成 50 或 0，變 0 那一段大概只有悟性 0 用得上。",
+    "endgame": true
+  },
+  {
+    "id": "楞伽轉世藏九陽功",
+    "category": "武功",
+    "fromEvent": "a16-28",
+    "requires": ["根骨≥30"],
+    "routes": ["少林寺線"],
+    "trait": "明月照大江",
+    "advice": "拿了易筋經、洗髓經、旁聽完論道再回去找師傅。去之前先把根骨加到 30，不然看不懂。",
+    "endgame": true
+  },
+  {
+    "id": "破衣伏魔式",
+    "category": "特性",
+    "fromEvent": "a16-29",
+    "requires": ["特殊≥180", "根骨≥30"],
+    "routes": ["少林寺線"],
+    "advice": "方丈右邊蒲團的自創武學，更新後才加的。特殊連鎖九號位，跟【定珠降魔】二選一。",
+    "endgame": true
+  },
+  {
+    "id": "嶽麓琴法精要",
+    "category": "武功",
+    "fromEvent": "a16-33",
+    "routes": ["小江東線"],
+    "advice": "當幫主之後大宮送的，音律 +60。要走 a16-35 的表白（音律 180）就靠它補數值。",
+    "endgame": false
+  },
+  {
+    "id": "倒彈琵琶笑紅塵",
+    "category": "武功",
+    "fromEvent": "a16-35",
+    "requires": ["音律≥180"],
+    "routes": ["小江東線"],
+    "trait": "笑紅塵",
+    "advice": "跟宮姐姐表白的定情信物。男號另外還多一個特性【天南地北雙飛客】。",
+    "endgame": true
+  },
+  {
+    "id": "大西八刀法",
+    "category": "武功",
+    "fromEvent": "a16-38",
+    "requires": ["臂力≥28"],
+    "routes": ["小江東線"],
+    "trait": "井切法",
+    "advice": "李克斯的第二本進階刀法，臂力 26 那本《明王閃電刀法》沒特性。",
+    "endgame": true
+  },
+  {
+    "id": "先主顧應劍法",
+    "category": "武功",
+    "fromEvent": "a16-40",
+    "requires": ["身法≥26"],
+    "routes": ["小江東線"],
+    "advice": "冷不華的進階劍法，這本有特性（基礎的《卞莊紛絞劍法》沒有）。",
+    "endgame": false
+  },
+  {
+    "id": "白猿劍法",
+    "category": "武功",
+    "fromEvent": "a16-41",
+    "requires": ["身法≥28"],
+    "routes": ["小江東線"],
+    "trait": "白猿慚劍",
+    "advice": "屋後的李白猿給。劍法連鎖「神招乍現白猿慚劍」九號位，配小花魁的【出手式】——兩個人就在同一個院子裡，一趟湊齊。",
+    "endgame": true
+  },
+  {
+    "id": "出手式",
+    "category": "特性",
+    "fromEvent": "a16-42",
+    "requires": ["劍法≥180"],
+    "routes": ["小江東線"],
+    "advice": "小花魁給，身上要帶王公廟密室的「先秦劍譜」。劍法連鎖七號位。",
+    "endgame": true
+  },
+  {
+    "id": "韃靼雷火丼",
+    "category": "武功",
+    "fromEvent": "a16-43",
+    "requires": ["奇門≥180"],
+    "routes": ["小江東線"],
+    "advice": "南桐大王給。同一批還有童自伸的《波斯炎炎丼》（奇門 160）、星宮鈴的《西夏醉骨酥神丼》（奇門 180）與惻隱的《突厥蒺藜丼》（無門檻）——走奇門陷阱流的四本一次收。",
+    "endgame": true
+  },
+  {
+    "id": "招蜂引蝶",
+    "category": "特性",
+    "fromEvent": "a16-44",
+    "routes": ["小江東線"],
+    "advice": "夏寶兒給，身上要帶四書院偷顧敬堂的「超大號女人的肚兜」。強化版的帶頭大哥。",
+    "endgame": true
+  },
+  {
+    "id": "巧簧如絲",
+    "category": "特性",
+    "fromEvent": "a16-45",
+    "routes": ["小江東線"],
+    "requires": ["奇門≥180"],
+    "advice": "後院鬼手給，要帶聽琴閣的「脈經」。專門配那四本陷阱書用的，走陷阱流必收。",
+    "endgame": true
+  },
+  {
+    "id": "來去如風",
+    "category": "特性",
+    "fromEvent": "a16-46",
+    "routes": ["小江東線"],
+    "requires": ["奇門≥180"],
+    "advice": "二樓天閒給，要帶「雲笈七箋」。那本走全真線會拿去換《清微天樞劍》，兩邊只能挑一個。",
+    "endgame": true
+  },
+  {
+    "id": "精打細算",
+    "category": "特性",
+    "fromEvent": "a16-47",
+    "routes": ["小江東線"],
+    "requires": ["奇門≥180"],
+    "advice": "櫃檯前的小豬囡給，要帶琅嬛閣的「甘石心經」。",
+    "endgame": true
+  },
+  {
+    "id": "硝石大師",
+    "category": "特性",
+    "fromEvent": "a16-48",
+    "routes": ["小江東線"],
+    "requires": ["奇門≥180"],
+    "advice": "前院張大器給，要帶瀟湘神匠妻子墓前摸到的「範子計然」。",
+    "endgame": true
+  },
+  {
     "id": "少林心法",
     "category": "心法",
     "fromEvent": "a04-17",
