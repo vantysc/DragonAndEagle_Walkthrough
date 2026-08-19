@@ -262,6 +262,21 @@ function onReset(): void {
         <p class="hint">都不選就兩邊都列出來——分岔多半在中期，還沒選定前不該先藏掉。</p>
       </div>
 
+      <div v-if="progress.knownUnlocks.length" class="field">
+        <span class="field-label">你走的分歧</span>
+        <label v-for="unlock in progress.knownUnlocks" :key="unlock" class="choice-chip">
+          <input
+            type="checkbox"
+            :checked="progress.save.unlocks.includes(unlock)"
+            @change="progress.toggleUnlock(unlock)"
+          />
+          {{ unlock }}
+        </label>
+        <p class="hint">
+          有些選擇要隔幾篇才看得出差別——勾了之後，受影響的道德檢查點會自己改成你這條線該對的數字。
+        </p>
+      </div>
+
       <div class="field">
         <span class="field-label">目前屬性</span>
         <div class="stats">

@@ -42,7 +42,7 @@ public static partial class GuideDataValidator
         ValidateVocabulary(dataset.Events, dataset.Vocabulary, problems);
         ValidateReferences(dataset.Events, problems);
         ValidateRouteOrder(dataset.Events, problems);
-        ValidateCheckpoints(dataset.MoralityCheckpoints, problems);
+        ValidateCheckpoints(dataset.MoralityCheckpoints, dataset.Events, problems);
         ValidateLoadout(dataset.Loadout, dataset.Events, dataset.Vocabulary, problems);
 
         return problems;
@@ -140,9 +140,7 @@ public static partial class GuideDataValidator
     {
         var ids = events.Select(e => e.Id).ToHashSet();
 
-        // 取得物是開放集合，沒有清單可對，只能拿「有沒有人給得到」當唯一線索。
-        // 兩邊都是手打的中文字，錯字必然只出現在其中一邊，所以這個對照抓得到。
-        var obtainable = events.SelectMany(e => e.Choices).SelectMany(c => c.Unlocks).ToHashSet();
+        var obtainable = Obtainable(events);
 
         foreach (var e in events)
         {
@@ -170,6 +168,17 @@ public static partial class GuideDataValidator
             }
         }
     }
+
+    /// <summary>
+    /// 全站給得到的東西（隊友、武功、道具、特性）。
+    /// </summary>
+    /// <remarks>
+    /// 取得物是開放集合，沒有清單可對，只能拿「有沒有人給得到」當唯一線索。兩邊都是
+    /// 手打的中文字，錯字必然只出現在其中一邊，所以這個對照抓得到。
+    /// <c>locks</c> 與道德檢查點的變體都對這一份。
+    /// </remarks>
+    private static HashSet<string> Obtainable(IReadOnlyList<GuideEvent> events) =>
+        events.SelectMany(e => e.Choices).SelectMany(c => c.Unlocks).ToHashSet();
 
     /// <summary>一個事件裡所有人寫給人看的欄位。</summary>
     private static IEnumerable<string> Prose(GuideEvent e)
@@ -214,25 +223,53 @@ public static partial class GuideDataValidator
     }
 
     private static void ValidateCheckpoints(
-        IReadOnlyList<MoralityCheckpoint> checkpoints, List<string> problems)
+        IReadOnlyList<MoralityCheckpoint> checkpoints,
+        IReadOnlyList<GuideEvent> events,
+        List<string> problems)
     {
         foreach (var duplicate in Duplicates(checkpoints.Select(c => c.Id)))
         {
             problems.Add($"道德檢查點 id「{duplicate}」重複了");
         }
 
+        var obtainable = Obtainable(events);
+
         foreach (var c in checkpoints)
         {
-            if (!Requirement.TryParse(c.Target, out var target))
+            CheckTarget(c.Id, c.Target);
+
+            foreach (var v in c.Variants)
             {
-                problems.Add($"道德檢查點「{c.Id}」的目標「{c.Target}」看不懂，格式應為「道德≥數值」");
-                continue;
+                CheckTarget(c.Id, v.Target);
+
+                // 跟 locks 同一個道理：兩邊都是手打的中文字，錯字必然只出現在其中一邊。
+                // 對不上的話這個變體永遠不會命中，而畫面上什麼都不會說。
+                if (!obtainable.Contains(v.WhenUnlocked))
+                {
+                    problems.Add(
+                        $"道德檢查點「{c.Id}」的變體掛在「{v.WhenUnlocked}」上，"
+                        + "但沒有任何選項給得到它——多半是兩邊其中一邊打錯字");
+                }
+            }
+
+            foreach (var duplicate in Duplicates(c.Variants.Select(v => v.WhenUnlocked)))
+            {
+                problems.Add($"道德檢查點「{c.Id}」有兩個變體都掛在「{duplicate}」上，第二個永遠輪不到");
+            }
+        }
+
+        void CheckTarget(string id, string text)
+        {
+            if (!Requirement.TryParse(text, out var target))
+            {
+                problems.Add($"道德檢查點「{id}」的目標「{text}」看不懂，格式應為「道德≥數值」");
+                return;
             }
 
             // MoralityTimeline 只會拿玩家的道德去比，寫成別的屬性等於這個檢查點永遠不會成立
             if (target.Stat != StatNames.Morality)
             {
-                problems.Add($"道德檢查點「{c.Id}」的目標寫成「{c.Target}」，但道德時間軸只能針對「{StatNames.Morality}」");
+                problems.Add($"道德檢查點「{id}」的目標寫成「{text}」，但道德時間軸只能針對「{StatNames.Morality}」");
             }
         }
     }

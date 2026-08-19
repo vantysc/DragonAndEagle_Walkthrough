@@ -24,6 +24,9 @@ public sealed record PlayerStateRequest
 
     public List<string> CompletedEventIds { get; init; } = [];
 
+    /// <summary>分歧上選到的結果，值是選項的 <c>unlocks</c>，例如「木晚風告白」。</summary>
+    public List<string> Unlocks { get; init; } = [];
+
     public PlayerState ToPlayerState() => new()
     {
         Playthrough = Playthrough,
@@ -31,6 +34,7 @@ public sealed record PlayerStateRequest
         Routes = Routes.ToHashSet(),
         Stats = Stats,
         CompletedEventIds = CompletedEventIds.ToHashSet(),
+        Unlocks = Unlocks.ToHashSet(),
     };
 }
 

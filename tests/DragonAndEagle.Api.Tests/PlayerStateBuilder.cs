@@ -11,6 +11,7 @@ internal sealed class PlayerStateBuilder
     private readonly Dictionary<string, int> _stats = [];
     private readonly HashSet<string> _routes = [];
     private readonly HashSet<string> _completed = [];
+    private readonly HashSet<string> _unlocks = [];
     private int _playthrough = 1;
     private string? _origin;
 
@@ -52,6 +53,13 @@ internal sealed class PlayerStateBuilder
         return this;
     }
 
+    /// <summary>在分歧上選到的結果，例如「木晚風告白」。</summary>
+    public PlayerStateBuilder HavingUnlocked(params string[] unlocks)
+    {
+        foreach (var u in unlocks) _unlocks.Add(u);
+        return this;
+    }
+
     public PlayerState Build() => new()
     {
         Playthrough = _playthrough,
@@ -59,6 +67,7 @@ internal sealed class PlayerStateBuilder
         Routes = _routes,
         Stats = _stats,
         CompletedEventIds = _completed,
+        Unlocks = _unlocks,
     };
 
     public static implicit operator PlayerState(PlayerStateBuilder b) => b.Build();

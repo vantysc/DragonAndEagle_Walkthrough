@@ -276,6 +276,7 @@ describe('進度追蹤頁', () => {
         reason: null,
         remedyWhenTooHigh: '金兵大營選「圖利」-1。',
         remedyWhenTooLow: null,
+        variants: [],
       },
       status: 'Unmet' as const,
       actual: 8,

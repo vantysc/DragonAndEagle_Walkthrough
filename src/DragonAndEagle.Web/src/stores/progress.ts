@@ -21,6 +21,8 @@ export interface SaveFile {
   playthrough: number
   origin: string | null
   routes: string[]
+  /** 分歧上選到的結果，值是選項的 `unlocks`，例如「木晚風告白」。 */
+  unlocks: string[]
   /** 只放填過的屬性。 */
   stats: Record<string, number>
   completed: CompletedEntry[]
@@ -30,6 +32,7 @@ const blank = (): SaveFile => ({
   playthrough: 1,
   origin: null,
   routes: [],
+  unlocks: [],
   stats: {},
   completed: [],
 })
@@ -57,6 +60,9 @@ function readSave(): SaveFile {
           : 1,
       origin: typeof save.origin === 'string' ? save.origin : null,
       routes: Array.isArray(save.routes) ? save.routes.filter((r) => typeof r === 'string') : [],
+      unlocks: Array.isArray(save.unlocks)
+        ? save.unlocks.filter((u) => typeof u === 'string')
+        : [],
       stats: readStats(save.stats),
       completed: Array.isArray(save.completed) ? save.completed.filter(isEntry) : [],
     }
@@ -161,11 +167,27 @@ export const useProgressStore = defineStore('progress', () => {
     ...new Set([...(vocabulary.value?.origins ?? []), ...(save.origin ? [save.origin] : [])]),
   ])
 
+  /**
+   * 表單要列出哪些分歧。
+   *
+   * 從資料反推，不另建字彙表：只有兩個以上選項的事件才是真的分歧，取那些選項的
+   * `unlocks`——跟 `statFields` 同一個套路，之後每一篇新增的分歧都會自己出現。
+   * 已經勾過的一律保留在後面：那件事做完之後會從待辦消失，選項不該跟著不見。
+   */
+  const knownUnlocks = computed(() => {
+    const offered = eventsInPlan.value
+      .filter((e) => e.choices.length >= 2)
+      .flatMap((e) => e.choices.flatMap((c) => c.unlocks))
+
+    return [...new Set([...offered, ...save.unlocks])]
+  })
+
   function toRequest(): PlayerStateRequest {
     return {
       playthrough: save.playthrough,
       origin: save.origin,
       routes: [...save.routes],
+      unlocks: [...save.unlocks],
       stats: { ...save.stats },
       completedEventIds: save.completed.map((c) => c.id),
     }
@@ -253,6 +275,12 @@ export const useProgressStore = defineStore('progress', () => {
     else save.routes.push(name)
   }
 
+  function toggleUnlock(name: string): void {
+    const at = save.unlocks.indexOf(name)
+    if (at >= 0) save.unlocks.splice(at, 1)
+    else save.unlocks.push(name)
+  }
+
   const setOrigin = (origin: string | null) => void (save.origin = origin)
   const setPlaythrough = (n: number) => void (save.playthrough = Math.max(1, Math.trunc(n)))
 
@@ -271,12 +299,14 @@ export const useProgressStore = defineStore('progress', () => {
     eventTitles,
     knownRoutes,
     knownOrigins,
+    knownUnlocks,
     load,
     refresh,
     isCompleted,
     toggleCompleted,
     setStat,
     toggleRoute,
+    toggleUnlock,
     setOrigin,
     setPlaythrough,
     reset,

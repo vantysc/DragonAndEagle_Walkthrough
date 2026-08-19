@@ -29,6 +29,19 @@ public sealed record PlayerState
     /// <summary>已完成事件的 id。</summary>
     public IReadOnlySet<string> CompletedEventIds { get; init; } = new HashSet<string>();
 
+    /// <summary>
+    /// 玩家在分歧上選到的結果，例如「木晚風告白」「大黃狗歸隊」。值就是選項的 <c>unlocks</c>。
+    /// </summary>
+    /// <remarks>
+    /// 為什麼不從 <see cref="CompletedEventIds"/> 推：一個決策事件的兩個選項是同一則事件，
+    /// 勾了只代表「做過了」，不知道當初選的是哪一個。而有些後果（南婆那題選冷漠換木妹子告白）
+    /// 要隔三篇才看得出差別，正是最需要站幫忙記著的那種。
+    /// <para>
+    /// 目前只餵道德檢查點的變體，不參與事件過濾——那是 <see cref="Routes"/> 的工作。
+    /// </para>
+    /// </remarks>
+    public IReadOnlySet<string> Unlocks { get; init; } = new HashSet<string>();
+
     public bool IsFirstPlaythrough => Playthrough <= 1;
 
     /// <summary>取得屬性值；玩家尚未填寫時回 <see langword="null"/>。</summary>

@@ -118,6 +118,19 @@ export interface MissableReport {
   pendingInRegion: GuideEvent[]
 }
 
+/**
+ * 走了某個分歧的人適用的另一組目標。
+ *
+ * 例：南婆那題選冷漠換木妹子告白，整條道德往下差 1，後面幾個檢查點該對的是低的那組。
+ */
+export interface MoralityVariant {
+  /** 對應選項的 `unlocks` 之一，例如「木晚風告白」。 */
+  whenUnlocked: string
+  target: string
+  /** 沒寫就沿用檢查點原本的說明。 */
+  reason: string | null
+}
+
 export interface MoralityCheckpoint {
   id: string
   label: string
@@ -126,6 +139,11 @@ export interface MoralityCheckpoint {
   reason: string | null
   remedyWhenTooHigh: string | null
   remedyWhenTooLow: string | null
+  /**
+   * 後端回來時這裡一律是空的——它已經照玩家勾的分歧把 `target` 換好了。
+   * 留著型別是因為 `/api/plan` 以外的地方（之後的搜尋）拿得到原始資料。
+   */
+  variants: MoralityVariant[]
 }
 
 export type MoralityDirection = 'OnTarget' | 'NeedsLower' | 'NeedsHigher' | 'Unknown'
@@ -204,6 +222,13 @@ export interface PlayerStateRequest {
   /** 只放填過的屬性。填 0 是「這個屬性是 0」，跟沒填不一樣。 */
   stats: Record<string, number>
   completedEventIds: string[]
+  /**
+   * 在分歧上選到的結果，值就是選項的 `unlocks`。
+   *
+   * 不從 `completedEventIds` 推：一個決策事件的兩個選項是同一則事件，勾了只代表做過，
+   * 看不出當初選的是哪一個。目前只餵道德檢查點的變體，不參與事件過濾——那是 `routes`。
+   */
+  unlocks: string[]
 }
 
 /** 路線與出身的完整清單，來自 Data/vocabulary.json。存檔設定的選項就是這個。 */

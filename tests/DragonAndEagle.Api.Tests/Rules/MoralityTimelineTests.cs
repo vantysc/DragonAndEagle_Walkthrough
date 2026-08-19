@@ -158,6 +158,79 @@ public class MoralityTimelineTests
             Throws.InstanceOf<InvalidOperationException>());
     }
 
+    /// <summary>走了告白那條的人少 1 點，所以同一個位置對的是另一個數字。</summary>
+    private static MoralityCheckpoint WithVariant => LateTarget with
+    {
+        Target = "道德≥25",
+        Variants =
+        [
+            new MoralityVariant
+            {
+                WhenUnlocked = "木晚風告白",
+                Target = "道德≥24",
+                Reason = "那條整條往下差 1",
+            },
+        ],
+    };
+
+    [Test]
+    public void 沒走那個分歧的人對的是原本的目標()
+    {
+        var report = _timeline.Evaluate([WithVariant], PlayerStateBuilder.A().Morality(24), ProgressPosition.Start);
+
+        var status = report.Checkpoints.Single();
+        Assert.Multiple(() =>
+        {
+            Assert.That(status.Status, Is.EqualTo(RequirementStatus.Unmet));
+            Assert.That(status.Gap, Is.EqualTo(1));
+            Assert.That(status.Checkpoint.Target, Is.EqualTo("道德≥25"));
+        });
+    }
+
+    [Test]
+    public void 走了那個分歧的人換成變體的目標()
+    {
+        var state = PlayerStateBuilder.A().Morality(24).HavingUnlocked("木晚風告白");
+
+        var report = _timeline.Evaluate([WithVariant], state, ProgressPosition.Start);
+
+        var status = report.Checkpoints.Single();
+        Assert.Multiple(() =>
+        {
+            Assert.That(status.Status, Is.EqualTo(RequirementStatus.Met), "24 對這條線就是剛好");
+            Assert.That(status.Checkpoint.Target, Is.EqualTo("道德≥24"), "畫面上要顯示他該對的那個數字");
+            Assert.That(status.Checkpoint.Reason, Does.Contain("差 1"), "說明也要跟著換");
+            Assert.That(
+                status.Checkpoint.Variants,
+                Is.Empty,
+                "挑好之後不必再把另一條線的目標送過去");
+        });
+    }
+
+    [Test]
+    public void 分歧無關的人不受影響_變體只認自己那一項()
+    {
+        var state = PlayerStateBuilder.A().Morality(24).HavingUnlocked("大黃狗歸隊");
+
+        var report = _timeline.Evaluate([WithVariant], state, ProgressPosition.Start);
+
+        Assert.That(report.Checkpoints.Single().Checkpoint.Target, Is.EqualTo("道德≥25"));
+    }
+
+    [Test]
+    public void 變體沒寫說明時沿用檢查點原本的()
+    {
+        var checkpoint = WithVariant with
+        {
+            Variants = [new MoralityVariant { WhenUnlocked = "木晚風告白", Target = "道德≥24" }],
+        };
+        var state = PlayerStateBuilder.A().Morality(24).HavingUnlocked("木晚風告白");
+
+        var report = _timeline.Evaluate([checkpoint], state, ProgressPosition.Start);
+
+        Assert.That(report.Checkpoints.Single().Checkpoint.Reason, Is.EqualTo(LateTarget.Reason));
+    }
+
     [Test]
     public void 沒有檢查點時不會爆()
     {

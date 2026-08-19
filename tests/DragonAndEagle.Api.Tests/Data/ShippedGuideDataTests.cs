@@ -971,6 +971,45 @@ public class ShippedGuideDataTests
     }
 
     [Test]
+    public async Task 走木晚風告白的人_後面三個道德檢查點自動降一點()
+    {
+        // 南婆那題（a11-37）選冷漠才有告白，代價是少 1 點道德，而整條時間軸是照選俠義推的。
+        // 沒有這組變體的話，走告白的人從第 12 篇起會一路被誤報成「你漏拿了」。
+        var client = _factory.CreateClient();
+        var plain = new PlayerStateRequest { Stats = { ["道德"] = 34 } };
+        var confessed = new PlayerStateRequest
+        {
+            Stats = { ["道德"] = 34 },
+            Unlocks = { "木晚風告白" },
+        };
+
+        var a = await (await client.PostAsJsonAsync("/api/plan", plain, Json))
+            .Content.ReadFromJsonAsync<PlanResponse>(Json);
+        var b = await (await client.PostAsJsonAsync("/api/plan", confessed, Json))
+            .Content.ReadFromJsonAsync<PlanResponse>(Json);
+
+        string TargetOf(PlanResponse? plan, string id) =>
+            plan!.Morality.Checkpoints.Single(c => c.Checkpoint.Id == id).Checkpoint.Target;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(TargetOf(a, "m12-崆峒告知"), Is.EqualTo("道德≥34"));
+            Assert.That(TargetOf(b, "m12-崆峒告知"), Is.EqualTo("道德≥33"));
+            Assert.That(TargetOf(b, "m13-昆彌之虛前"), Is.EqualTo("道德≥34"));
+            Assert.That(TargetOf(b, "m14-結局留檔前"), Is.EqualTo("道德≥35"));
+
+            // 第 11 篇那個本來就是 ≥30，兩條線都落在 30 以上，不必分開算
+            Assert.That(TargetOf(b, "m11-聽琴閣"), Is.EqualTo(TargetOf(a, "m11-聽琴閣")));
+
+            // 同樣的 34 點，一邊剛好達標、一邊還差 1——這正是這組變體要買到的東西
+            var strict = a!.Morality.Checkpoints.Single(c => c.Checkpoint.Id == "m14-結局留檔前");
+            var lenient = b!.Morality.Checkpoints.Single(c => c.Checkpoint.Id == "m12-崆峒告知");
+            Assert.That(strict.Status, Is.EqualTo(RequirementStatus.Unmet));
+            Assert.That(lenient.Status, Is.EqualTo(RequirementStatus.Met));
+        });
+    }
+
+    [Test]
     public async Task 走全真線的人看不到東書那一半()
     {
         // 第 15 篇起是 11 條互斥路線，漏填 routes 的事件會對所有路線都顯示。

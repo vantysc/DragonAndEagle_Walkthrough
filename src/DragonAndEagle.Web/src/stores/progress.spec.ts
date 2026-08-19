@@ -2,6 +2,7 @@ import { flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type {
+  GuideChoice,
   GuideEvent,
   PlanResponse,
   PlayerStateRequest,
@@ -29,6 +30,20 @@ function anEvent(over: Partial<GuideEvent> = {}): GuideEvent {
     requiresNewGamePlus: false,
     originExclusive: null,
     images: [],
+    ...over,
+  }
+}
+
+function aChoice(over: Partial<GuideChoice> = {}): GuideChoice {
+  return {
+    text: '選冷漠',
+    effects: {},
+    route: null,
+    locksEvents: [],
+    unlocks: [],
+    locks: [],
+    note: null,
+    recommended: false,
     ...over,
   }
 }
@@ -116,6 +131,7 @@ describe('進度存檔', () => {
       playthrough: 1,
       origin: null,
       routes: [],
+      unlocks: [],
       stats: {},
       completedEventIds: [],
     })
@@ -216,6 +232,7 @@ describe('進度存檔', () => {
       playthrough: 2,
       origin: '少室山孤兒',
       routes: ['江湖線'],
+      unlocks: [],
       stats: { 道德: 5 },
       completedEventIds: ['a01-05'],
     })
@@ -241,6 +258,7 @@ describe('進度存檔', () => {
       playthrough: 3,
       origin: null,
       routes: [],
+      unlocks: [],
       stats: {},
       completedEventIds: [],
     })
@@ -259,6 +277,7 @@ describe('進度存檔', () => {
       playthrough: 1,
       origin: null,
       routes: [],
+      unlocks: [],
       stats: {},
       completedEventIds: [],
     })
@@ -431,5 +450,52 @@ describe('進度存檔', () => {
     await store.load()
 
     expect(store.statFields).toContain('奇門')
+  })
+
+  it('分歧選項從資料反推：只有兩個以上選項的事件才算', async () => {
+    serve(
+      aPlan({
+        upcoming: [
+          {
+            event: anEvent({
+              id: 'a11-37',
+              choices: [aChoice({ unlocks: ['木晚風告白'] }), aChoice({ text: '選俠義' })],
+            }),
+            requirements: { checks: [], isMet: true, blocking: [] },
+            placement: 'Todo',
+          },
+          {
+            // 只有一個選項＝沒得分歧，那是「事件的結果」不是「你走的路」
+            event: anEvent({
+              id: 'a15-03',
+              choices: [aChoice({ unlocks: ['加入全真教'] })],
+            }),
+            requirements: { checks: [], isMet: true, blocking: [] },
+            placement: 'Todo',
+          },
+        ],
+      }),
+    )
+
+    const store = useProgressStore()
+    await store.load()
+
+    expect(store.knownUnlocks).toEqual(['木晚風告白'])
+  })
+
+  it('勾過的分歧會送進請求，也不會因為那件事做完就從表單消失', async () => {
+    const store = useProgressStore()
+    await store.load()
+
+    store.toggleUnlock('木晚風告白')
+    await flushPromises()
+
+    expect(lastRequest().unlocks).toEqual(['木晚風告白'])
+    expect(store.knownUnlocks).toEqual(['木晚風告白'])
+
+    store.toggleUnlock('木晚風告白')
+    await flushPromises()
+
+    expect(lastRequest().unlocks).toEqual([])
   })
 })

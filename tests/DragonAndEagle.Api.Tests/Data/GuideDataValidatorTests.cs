@@ -287,6 +287,71 @@ public class GuideDataValidatorTests
     }
 
     [Test]
+    public void 檢查點的變體掛在沒人給得到的東西上時會被抓出來()
+    {
+        // 跟 locks 同一道防線：對不上的話那個變體永遠不會命中，而畫面上什麼都不會說
+        var giver = GuideEventBuilder.An("a11-37").At(10)
+            .Choosing(new GuideChoice { Text = "選冷漠", Unlocks = ["木晚風告白"] });
+        var checkpoint = Checkpoint("m12", "道德≥34") with
+        {
+            Variants = [new MoralityVariant { WhenUnlocked = "木晚風表白", Target = "道德≥33" }],
+        };
+
+        var dataset = new GuideDataset([giver], [checkpoint], GuideVocabulary.Empty);
+
+        Assert.That(GuideDataValidator.Validate(dataset), Has.One.Contains("木晚風表白"));
+    }
+
+    [Test]
+    public void 檢查點的變體對得上時沒有問題()
+    {
+        var giver = GuideEventBuilder.An("a11-37").At(10)
+            .Choosing(new GuideChoice { Text = "選冷漠", Unlocks = ["木晚風告白"] });
+        var checkpoint = Checkpoint("m12", "道德≥34") with
+        {
+            Variants = [new MoralityVariant { WhenUnlocked = "木晚風告白", Target = "道德≥33" }],
+        };
+
+        var dataset = new GuideDataset([giver], [checkpoint], GuideVocabulary.Empty);
+
+        Assert.That(GuideDataValidator.Validate(dataset), Is.Empty);
+    }
+
+    [Test]
+    public void 變體的目標寫成別的屬性時會被抓出來()
+    {
+        var giver = GuideEventBuilder.An("a11-37").At(10)
+            .Choosing(new GuideChoice { Text = "選冷漠", Unlocks = ["木晚風告白"] });
+        var checkpoint = Checkpoint("m12", "道德≥34") with
+        {
+            Variants = [new MoralityVariant { WhenUnlocked = "木晚風告白", Target = "悟性≥33" }],
+        };
+
+        var dataset = new GuideDataset([giver], [checkpoint], GuideVocabulary.Empty);
+
+        Assert.That(GuideDataValidator.Validate(dataset), Has.One.Contains("悟性≥33"));
+    }
+
+    [Test]
+    public void 兩個變體掛在同一項上時會被抓出來()
+    {
+        var giver = GuideEventBuilder.An("a11-37").At(10)
+            .Choosing(new GuideChoice { Text = "選冷漠", Unlocks = ["木晚風告白"] });
+        var checkpoint = Checkpoint("m12", "道德≥34") with
+        {
+            Variants =
+            [
+                new MoralityVariant { WhenUnlocked = "木晚風告白", Target = "道德≥33" },
+                new MoralityVariant { WhenUnlocked = "木晚風告白", Target = "道德≥32" },
+            ],
+        };
+
+        var dataset = new GuideDataset([giver], [checkpoint], GuideVocabulary.Empty);
+
+        Assert.That(GuideDataValidator.Validate(dataset), Has.One.Contains("永遠輪不到"));
+    }
+
+    [Test]
     public void 圖片不存在時會被抓出來()
     {
         var root = Directory.CreateTempSubdirectory().FullName;
