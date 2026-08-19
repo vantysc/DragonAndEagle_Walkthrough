@@ -969,4 +969,44 @@ public class ShippedGuideDataTests
             plan!.Excluded.Select(x => x.Event.Id),
             Does.Contain("a01-05"));
     }
+
+    [Test]
+    public async Task 走全真線的人看不到東書那一半()
+    {
+        // 第 15 篇起是 11 條互斥路線，漏填 routes 的事件會對所有路線都顯示。
+        // 驗證器只管路線名對不對、有沒有排在分歧之前，管不到「實際回應裡有沒有濾掉」，
+        // 所以這條從端點打進去驗，第 16–21 篇每一篇都會再跑一次。
+        var client = _factory.CreateClient();
+        var request = new PlayerStateRequest { Playthrough = 1, Routes = { "全真線" } };
+
+        var response = await client.PostAsJsonAsync("/api/plan", request, Json);
+        var plan = await response.Content.ReadFromJsonAsync<PlanResponse>(Json);
+
+        Assert.That(plan, Is.Not.Null);
+
+        var visible = plan!.Upcoming.Concat(plan.Deferred)
+            .Select(p => p.Event.Id)
+            .ToHashSet();
+        var excluded = plan.Excluded.ToDictionary(x => x.Event.Id);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(visible, Does.Contain("a15-04"), "全真線的入門三書該看得到");
+            Assert.That(visible, Does.Not.Contain("a15-26"), "東書線的入門三書不該出現");
+
+            Assert.That(excluded.ContainsKey("a15-26"), Is.True, "濾掉不等於靜靜消失，要說明為什麼");
+            Assert.That(excluded["a15-26"].Reason, Is.EqualTo(ExclusionReason.RouteMismatch));
+
+            // 分歧點本身不填 routes——還沒選就看得到才叫分歧
+            Assert.That(visible, Does.Contain("a15-03"));
+            Assert.That(visible, Does.Contain("a15-24"));
+
+            Assert.That(
+                Dataset.Events
+                    .Where(e => e.Routes.Contains("東書線"))
+                    .Select(e => e.Id),
+                Has.All.Matches<string>(id => !visible.Contains(id)),
+                "東書線專屬的事件一件都不該漏進來");
+        });
+    }
 }
