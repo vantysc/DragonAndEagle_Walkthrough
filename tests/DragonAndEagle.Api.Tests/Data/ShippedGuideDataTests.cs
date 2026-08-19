@@ -78,7 +78,7 @@ public class ShippedGuideDataTests
     }
 
     [Test]
-    public void 第_0_到_20_篇的事件都在()
+    public void 第_0_到_21_篇的事件都在()
     {
         // 序章、荊襄、三主城、前期隊友、江東，加上第 6–8 篇的江南篇收尾、第 9 篇的中原開章、
         // 第 10 篇的大天王寺到隊友找回、第 11 篇的宋王府密信、西域、藏穴谷，
@@ -86,7 +86,8 @@ public class ShippedGuideDataTests
         // 第 13 篇的漠北雪原、寒玉洞、昆彌王墓，
         // 第 14 篇的少林寺、再入琅嬛閣、黑白劍神、破廟線結局，
         // 第 15 篇的全真線、東書線，第 16 篇的少林寺線、小江東線，
-        // 第 17 篇的衡山線、第 18 篇的北孤線、第 19 篇的西博線，與第 20 篇的金烏線。
+        // 第 17 篇的衡山線、第 18 篇的北孤線、第 19 篇的西博線、第 20 篇的金烏線，
+        // 與第 21 篇的羽衣線。
         // 謄一篇就把上限往上推一格，漏掉整篇的話只有這裡看得出來——別的測試都只看單筆。
         var byArticle = Dataset.Events
             .GroupBy(e => e.Article)
@@ -94,7 +95,7 @@ public class ShippedGuideDataTests
 
         Assert.Multiple(() =>
         {
-            foreach (var article in Enumerable.Range(0, 21))
+            foreach (var article in Enumerable.Range(0, 22))
             {
                 Assert.That(
                     byArticle.GetValueOrDefault(article),
@@ -805,6 +806,42 @@ public class ShippedGuideDataTests
             goldenCrow.LocksEvents,
             Is.EquivalentTo(new[] { "a16-32", "a17-04" }),
             "a16-32 是加入小江東，a17-04 是拜入衡山派");
+    }
+
+    [Test]
+    public void 第_21_篇整篇都是羽衣線()
+    {
+        // 跟第 20 篇同理：分岔早在第 1 篇的江夏渡口（a01-42），這一篇沒有「分歧之前」。
+        var offRoute = Dataset.Events
+            .Where(e => e.Article == 21 && !e.Routes.SequenceEqual(new[] { "羽衣線" }))
+            .Select(e => e.Id)
+            .ToList();
+
+        Assert.That(offRoute, Is.Empty, () => $"這幾筆沒標成羽衣線專屬：{string.Join("、", offRoute)}");
+    }
+
+    [Test]
+    public void 羽衣線從頭到尾入不了任何門派()
+    {
+        // 21.md:112。羽衣線是唯一一條沒有拜師路口的線，而代價要在第 1 篇選線的當下就講明白，
+        // 不是走到第 15 篇才發現七個門派全部關著。
+        var ferry = Dataset.Events.Single(e => e.Id == "a01-42");
+        var feather = ferry.Choices.Single(c => c.Route == "羽衣線");
+
+        var joins = Dataset.Events
+            .Where(e => e.Article == 21)
+            .SelectMany(e => e.Choices)
+            .Where(c => c.LocksEvents.Contains("a10-36"))
+            .ToList();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                feather.LocksEvents,
+                Is.EquivalentTo(new[] { "a15-03", "a15-24", "a16-04", "a16-32", "a17-04", "a18-08", "a19-06" }),
+                "第 15–19 篇那七個拜師／入幫的路口，走羽衣線一個都到不了");
+            Assert.That(joins, Is.Empty, "羽衣線自己也不該冒出新的入門路口");
+        });
     }
 
     [Test]

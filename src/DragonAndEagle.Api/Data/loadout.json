@@ -1819,6 +1819,38 @@
     "endgame": true
   },
   {
+    "id": "飛鴻踏雪染羽衣",
+    "category": "武功",
+    "fromEvent": "a21-07",
+    "routes": ["羽衣線"],
+    "advice": "羽衣線限定。回羽衣山莊那兩場對戰的時候偷的，錯過就沒了。跟裝備「飛鴻踏雪」同名不同物。",
+    "endgame": true
+  },
+  {
+    "id": "修煉赤芍藥",
+    "category": "食譜",
+    "fromEvent": "a21-11",
+    "routes": ["羽衣線"],
+    "advice": "天下第一武林大會前在金烏王府找師兄拿的，江湖線拿不到。",
+    "endgame": false
+  },
+  {
+    "id": "仙湖玉牌",
+    "category": "裝備",
+    "fromEvent": "a21-13",
+    "routes": ["羽衣線"],
+    "advice": "衡陽客棧二樓找木挽風拿的，木妹子跟著入隊。",
+    "endgame": true
+  },
+  {
+    "id": "醉仙揉雲劍法",
+    "category": "武功",
+    "fromEvent": "a21-16",
+    "routes": ["羽衣線"],
+    "advice": "四書院拿的，江湖線沒有這一本。",
+    "endgame": true
+  },
+  {
     "id": "少林心法",
     "category": "心法",
     "fromEvent": "a04-17",

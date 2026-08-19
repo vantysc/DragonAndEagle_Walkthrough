@@ -129,16 +129,10 @@ describe('配裝表', () => {
     ])
 
     const wrapper = await render()
-    expect(wrapper.findAll('.coverage').at(1)?.text()).toContain('特性')
+    expect(wrapper.get('.coverage').text()).toContain('特性')
 
     await wrapper.get('input[type="checkbox"]').setValue(false)
-    expect(wrapper.findAll('.coverage')).toHaveLength(1)
-  })
-
-  it('說清楚這張表只有一半，不要讓人以為是完整答案', async () => {
-    const wrapper = await render()
-
-    expect(wrapper.get('.coverage').text()).toContain('第 5 篇')
+    expect(wrapper.findAll('.coverage')).toHaveLength(0)
   })
 
   it('讀不到就說讀不到，不要留白畫面', async () => {

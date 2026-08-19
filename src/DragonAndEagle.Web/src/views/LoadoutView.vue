@@ -58,15 +58,6 @@ const emptied = computed(() => {
       </p>
     </header>
 
-    <!--
-      半滿的表最容易被當成完整答案。寧可先說清楚缺什麼，也不要讓人照著這張表配到一半
-      才發現後面沒了。
-    -->
-    <p class="coverage">
-      目前只涵蓋到第 5 篇（江南篇前半）。第 6–21 篇還沒謄寫，中原篇之後的畢業裝備、
-      以及第 15 篇之後那幾條互斥路線的專屬配置都還沒進來——這裡看到的是一半。
-    </p>
-
     <div class="panel">
       <div class="field">
         <span class="field-label">路線</span>
