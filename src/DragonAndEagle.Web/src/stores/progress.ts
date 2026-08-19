@@ -7,6 +7,7 @@ import {
   type PlayerStateRequest,
   type Vocabulary,
 } from '@/api/plan'
+import { hydratePlan, loadGuideData } from '@/lib/guideData'
 
 export const SAVE_KEY = 'dragon-and-eagle:progress'
 
@@ -202,9 +203,10 @@ export const useProgressStore = defineStore('progress', () => {
     error.value = undefined
 
     try {
-      const result = await fetchPlan(toRequest())
+      // 計畫只回 id，內容那包另外拿——它整個部署期間不變，所以只有第一次是真的請求
+      const [wire, data] = await Promise.all([fetchPlan(toRequest()), loadGuideData()])
       if (ticket !== latest) return
-      plan.value = result
+      plan.value = hydratePlan(wire, data)
     } catch (e) {
       if (ticket !== latest) return
       error.value = e instanceof Error ? e.message : String(e)

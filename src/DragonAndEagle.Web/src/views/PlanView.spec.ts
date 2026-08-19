@@ -11,6 +11,8 @@ import type {
   PlannedEvent,
   Vocabulary,
 } from '@/api/plan'
+import { resetGuideData } from '@/lib/guideData'
+import { splitPlan } from '@/lib/planFixture'
 import { routes } from '@/router'
 import { SAVE_KEY } from '@/stores/progress'
 import PlanView from './PlanView.vue'
@@ -95,14 +97,22 @@ function aPlan(over: Partial<PlanResponse> = {}): PlanResponse {
 
 const fetchMock = vi.fn()
 
-/** 計畫是 POST，詞彙表是 GET。 */
+/**
+ * 計畫是 POST 且只回 id；事件與配裝的內容是另外兩支可快取的 GET。
+ * 測試照樣給一份接好的計畫，這裡幫忙拆成線上真正跑的形狀。
+ */
 function respondWith(plan: PlanResponse, vocabulary: Vocabulary = { routes: [], origins: [] }) {
-  fetchMock.mockImplementation((_url: unknown, init?: { method?: string }) =>
-    Promise.resolve({
-      ok: true,
-      json: async () => (init?.method === 'POST' ? plan : vocabulary),
-    }),
-  )
+  const { wire, events, loadout } = splitPlan(plan)
+
+  fetchMock.mockImplementation((url: unknown, init?: { method?: string }) => {
+    const body =
+      init?.method === 'POST' ? wire
+      : String(url).includes('/api/events') ? events
+      : String(url).includes('/api/loadout') ? loadout
+      : vocabulary
+
+    return Promise.resolve({ ok: true, json: async () => body })
+  })
 }
 
 const lastPlanRequest = () => {
@@ -134,6 +144,8 @@ function section(wrapper: Rendered, title: string) {
 beforeEach(() => {
   localStorage.clear()
   fetchMock.mockReset()
+  // 內容那包是 module-level 快取的，不清的話這個測試會拿到上一個測試的事件
+  resetGuideData()
   respondWith(aPlan())
   vi.stubGlobal('fetch', fetchMock)
 })

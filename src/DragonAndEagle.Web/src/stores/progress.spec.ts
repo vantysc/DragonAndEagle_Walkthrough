@@ -9,6 +9,8 @@ import type {
   RequirementCheck,
   Vocabulary,
 } from '@/api/plan'
+import { resetGuideData } from '@/lib/guideData'
+import { splitPlan } from '@/lib/planFixture'
 import { SAVE_KEY, useProgressStore } from './progress'
 
 function anEvent(over: Partial<GuideEvent> = {}): GuideEvent {
@@ -78,14 +80,22 @@ const aVocabulary = (over: Partial<Vocabulary> = {}): Vocabulary => ({
 
 const fetchMock = vi.fn()
 
-/** 兩支端點：計畫是 POST，詞彙表是 GET。測試裡用方法分就夠了。 */
+/**
+ * 四支端點：計畫是 POST 且只回 id，事件與配裝的內容各一支可快取的 GET，詞彙表一支。
+ * 測試給的是接好的計畫，`splitPlan` 幫忙拆成線上真正跑的形狀。
+ */
 function serve(plan: PlanResponse = aPlan(), vocabulary: Vocabulary = aVocabulary()): void {
-  fetchMock.mockImplementation((_url: unknown, init?: { method?: string }) =>
-    Promise.resolve({
-      ok: true,
-      json: async () => (init?.method === 'POST' ? plan : vocabulary),
-    }),
-  )
+  const { wire, events, loadout } = splitPlan(plan)
+
+  fetchMock.mockImplementation((url: unknown, init?: { method?: string }) => {
+    const body =
+      init?.method === 'POST' ? wire
+      : String(url).includes('/api/events') ? events
+      : String(url).includes('/api/loadout') ? loadout
+      : vocabulary
+
+    return Promise.resolve({ ok: true, json: async () => body })
+  })
 }
 
 /** 讓下一次（且只有下一次）問計畫失敗。詞彙表照常回，免得測到的是別的東西。 */
@@ -114,6 +124,8 @@ beforeEach(() => {
   localStorage.clear()
   setActivePinia(createPinia())
   fetchMock.mockReset()
+  // 內容那包是 module-level 快取的，不清的話這個測試會拿到上一個測試的事件
+  resetGuideData()
   serve()
   vi.stubGlobal('fetch', fetchMock)
 })
@@ -395,10 +407,12 @@ describe('進度存檔', () => {
   })
 
   it('詞彙表抓不到也不會擋住整頁，存檔裡勾過的照樣列得出來', async () => {
-    fetchMock.mockImplementation((_url: unknown, init?: { method?: string }) =>
-      init?.method === 'POST'
-        ? Promise.resolve({ ok: true, json: async () => aPlan() })
-        : Promise.resolve({ ok: false, status: 500 }),
+    // 只有詞彙表掛掉：事件內容那包掛掉是另一回事，那時候計畫本來就畫不出來，該報錯
+    const ok = fetchMock.getMockImplementation()!
+    fetchMock.mockImplementation((url: unknown, init?: { method?: string }) =>
+      String(url).includes('/api/vocabulary')
+        ? Promise.resolve({ ok: false, status: 500 })
+        : ok(url, init),
     )
 
     const store = useProgressStore()

@@ -1,5 +1,7 @@
 using System.IO.Compression;
+using System.Security.Cryptography;
 using System.Text.Encodings.Web;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.Unicode;
 using DragonAndEagle.Api.Contracts;
@@ -7,6 +9,7 @@ using DragonAndEagle.Api.Data;
 using DragonAndEagle.Api.Rules;
 using Microsoft.AspNetCore.ResponseCompression;
 using Microsoft.AspNetCore.StaticFiles;
+using Microsoft.Extensions.Options;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -62,8 +65,26 @@ builder.Services.AddSingleton<LoadoutAdvisor>();
 var app = builder.Build();
 
 // 攻略資料壞掉要在這裡就炸，不要等到第一個玩家送請求進來才發現
-_ = app.Services.GetRequiredService<GuideDataset>();
+var dataset = app.Services.GetRequiredService<GuideDataset>();
 _ = app.Services.GetRequiredService<ArticleLibrary>();
+
+// /api/plan 只回 id，內容改由這兩包供應。它們整個部署期間不變，所以 ETag 在這裡算一次
+// 就好——之後每次請求只是拿現成的字串比對。
+var jsonOptions = app.Services
+    .GetRequiredService<IOptions<Microsoft.AspNetCore.Http.Json.JsonOptions>>()
+    .Value.SerializerOptions;
+
+var loadoutEntries = dataset.Loadout
+    .Select(item =>
+    {
+        // 驗證器保證 fromEvent 指得到真的事件，所以這裡不必再處理找不到
+        var source = dataset.FindEvent(item.FromEvent)!;
+        return new LoadoutEntry(item, source.Title, source.Article);
+    })
+    .ToList();
+
+var eventsETag = ETagOf(dataset.InOrder, jsonOptions);
+var loadoutETag = ETagOf(loadoutEntries, jsonOptions);
 
 if (app.Environment.IsDevelopment())
 {
@@ -79,7 +100,7 @@ app.UseResponseCompression();
 app.UseDefaultFiles();
 app.UseStaticFiles(new StaticFileOptions { OnPrepareResponse = CacheStaticFile });
 
-app.MapGet("/api/events", (GuideDataset data) => data.InOrder)
+app.MapGet("/api/events", (HttpRequest request) => Cacheable(request, eventsETag, dataset.InOrder))
     .WithName("GetEvents");
 
 app.MapGet("/api/events/{id}", (string id, GuideDataset data) =>
@@ -94,14 +115,9 @@ app.MapGet("/api/morality", (GuideDataset data) => data.MoralityCheckpoints)
 app.MapGet("/api/vocabulary", (GuideDataset data) => data.Vocabulary)
     .WithName("GetVocabulary");
 
-// 配裝表不吃存檔，所以是 GET 而不是像 /api/plan 那樣 POST 進度。/loadout 頁直接拿這包。
-app.MapGet("/api/loadout", (GuideDataset data) =>
-        data.Loadout.Select(item =>
-        {
-            // 驗證器保證 fromEvent 指得到真的事件，所以這裡不必再處理找不到
-            var source = data.FindEvent(item.FromEvent)!;
-            return new LoadoutEntry(item, source.Title, source.Article);
-        }))
+// 配裝表不吃存檔，所以是 GET 而不是像 /api/plan 那樣 POST 進度。/loadout 頁與 /plan 的
+// 配裝區塊都吃這包。
+app.MapGet("/api/loadout", (HttpRequest request) => Cacheable(request, loadoutETag, loadoutEntries))
     .WithName("GetLoadout");
 
 app.MapGet("/api/articles", (ArticleLibrary articles) => articles.Summaries)
@@ -135,24 +151,38 @@ app.MapPost("/api/plan", (
         .Select(e =>
         {
             var outcome = requirements.Evaluate(e.Requires, state);
-            return new PlannedEvent(e, outcome, deferral.Place(e, outcome, position));
+            return new PlannedEventRef(e.Id, outcome, deferral.Place(e, outcome, position));
         })
         .ToList();
 
     // 分兩袋而不是讓前端自己看 placement 篩：兩邊的排序與呈現差很多，前端拿到的形狀
     // 就該是它要畫的形狀。placement 留著是為了畫「可以回頭做了」那個標記。
-    static bool IsDeferred(PlannedEvent p) => p.Placement
+    static bool IsDeferred(PlannedEventRef p) => p.Placement
         is PlanPlacement.WaitingOnRequirement
         or PlanPlacement.Remember;
+
+    var missableReport = missables.Detect(byRoute.Available, state);
 
     return new PlanResponse(
         Position: position,
         Upcoming: [.. planned.Where(p => !IsDeferred(p))],
         Deferred: [.. planned.Where(IsDeferred)],
-        Excluded: [.. byPlaythrough.Excluded, .. byRoute.Excluded],
-        Missables: missables.Detect(byRoute.Available, state),
+        Excluded:
+        [
+            .. byPlaythrough.Excluded
+                .Concat(byRoute.Excluded)
+                .Select(x => new ExcludedEventRef(x.Event.Id, x.Reason, x.Message)),
+        ],
+        Missables: new MissableRefs(
+            [.. missableReport.Overdue.Select(e => e.Id)],
+            [.. missableReport.PendingInRegion.Select(e => e.Id)]),
         Morality: morality.Evaluate(data.MoralityCheckpoints, state, position),
-        Loadout: loadout.Advise(data.Loadout, byRoute.Available, state, position));
+        Loadout:
+        [
+            .. loadout.Advise(data.Loadout, byRoute.Available, state, position)
+                .Select(a => new LoadoutAdviceRef(
+                    a.Item.Id, a.Source.Id, a.Requirements, a.Obtained)),
+        ]);
 })
     .WithName("GetPlan");
 
@@ -170,6 +200,35 @@ app.MapFallbackToFile("index.html", new StaticFileOptions
 app.MapFallback("/api/{*rest}", () => Results.NotFound());
 
 app.Run();
+
+/// <summary>
+/// 內容從序列化後的位元組雜湊出一個 ETag。
+/// </summary>
+/// <remarks>
+/// 用內容而不是版號或啟動時間：資料沒改的部署（只改前端、只改樣式）不該讓所有人重抓
+/// 這兩包。取前 16 個十六進位字元就夠——這是快取比對，不是簽章。
+/// </remarks>
+static string ETagOf(object payload, JsonSerializerOptions options) =>
+    $"\"{Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(payload, options)))[..16]}\"";
+
+/// <summary>
+/// 內容不變的那幾包共用的回應方式：帶 ETag，對得上就回 304。
+/// </summary>
+/// <remarks>
+/// 不用 <c>max-age</c> 而用 <c>no-cache</c>：檔名裡沒有內容雜湊（不像 /assets），部署新的
+/// 一篇之後不能讓人拿著舊的不放。<c>no-cache</c> 是「每次都問一次」，不是「不要快取」——
+/// 命中時回的 304 只有幾十 bytes。
+/// </remarks>
+static IResult Cacheable(HttpRequest request, string etag, object payload)
+{
+    var response = request.HttpContext.Response;
+    response.Headers.ETag = etag;
+    response.Headers.CacheControl = "no-cache";
+
+    return request.Headers.IfNoneMatch.Contains(etag)
+        ? Results.StatusCode(StatusCodes.Status304NotModified)
+        : Results.Ok(payload);
+}
 
 // 靜態檔案的快取原則。
 //

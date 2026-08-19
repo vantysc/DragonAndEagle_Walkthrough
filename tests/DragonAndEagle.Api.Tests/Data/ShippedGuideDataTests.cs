@@ -822,7 +822,7 @@ public class ShippedGuideDataTests
         {
             // 位置取已完成事件中順序最大的那個
             Assert.That(plan!.Position.Order, Is.EqualTo(20));
-            Assert.That(plan.Upcoming.Select(p => p.Event.Id), Does.Not.Contain("a01-01"));
+            Assert.That(plan.Upcoming.Select(p => p.EventId), Does.Not.Contain("a01-01"));
 
             // 道德 8 高於襄陽進城後該有的 5，時間軸要說得出差多少
             var checkpoint = plan.Morality.Checkpoints.First(c => c.Checkpoint.Id == "m01-襄陽進城");
@@ -867,14 +867,20 @@ public class ShippedGuideDataTests
             Assert.That(outcome.TryGetProperty("isMet", out _), Is.True);
             Assert.That(outcome.TryGetProperty("blocking", out _), Is.True);
 
-            // 前端靠 kind 決定收起哪些、靠 placement 畫「條件到了，可以回頭做了」
+            // 五袋都只給 id：內容走 GET /api/events 與 /api/loadout，前端自己接起來。
+            // 這一條要是紅了，代表事件內容又跑回這支 POST 裡了。
             var first = root.GetProperty("upcoming")[0];
-            Assert.That(first.GetProperty("event").GetProperty("kind").GetString(), Is.Not.Empty);
+            Assert.That(first.GetProperty("eventId").GetString(), Is.Not.Empty);
+            Assert.That(first.TryGetProperty("event", out _), Is.False, "計畫不該再夾整則事件");
             Assert.That(first.GetProperty("placement").ValueKind, Is.EqualTo(JsonValueKind.String));
 
+            Assert.That(
+                root.GetProperty("missables").GetProperty("pendingInRegion").ValueKind,
+                Is.EqualTo(JsonValueKind.Array));
+
             var advice = root.GetProperty("loadout")[0];
-            Assert.That(advice.GetProperty("item").GetProperty("category").GetString(), Is.Not.Empty);
-            Assert.That(advice.GetProperty("source").TryGetProperty("article", out _), Is.True);
+            Assert.That(advice.GetProperty("itemId").GetString(), Is.Not.Empty);
+            Assert.That(advice.GetProperty("sourceEventId").GetString(), Is.Not.Empty);
             Assert.That(
                 advice.GetProperty("obtained").ValueKind,
                 Is.EqualTo(JsonValueKind.True).Or.EqualTo(JsonValueKind.False));
@@ -966,7 +972,7 @@ public class ShippedGuideDataTests
 
         // a01-05 是行商繼承，二周目才有
         Assert.That(
-            plan!.Excluded.Select(x => x.Event.Id),
+            plan!.Excluded.Select(x => x.EventId),
             Does.Contain("a01-05"));
     }
 
@@ -1024,9 +1030,9 @@ public class ShippedGuideDataTests
         Assert.That(plan, Is.Not.Null);
 
         var visible = plan!.Upcoming.Concat(plan.Deferred)
-            .Select(p => p.Event.Id)
+            .Select(p => p.EventId)
             .ToHashSet();
-        var excluded = plan.Excluded.ToDictionary(x => x.Event.Id);
+        var excluded = plan.Excluded.ToDictionary(x => x.EventId);
 
         Assert.Multiple(() =>
         {
@@ -1046,6 +1052,45 @@ public class ShippedGuideDataTests
                     .Select(e => e.Id),
                 Has.All.Matches<string>(id => !visible.Contains(id)),
                 "東書線專屬的事件一件都不該漏進來");
+        });
+    }
+
+    [Test]
+    public async Task 計畫只回_id_不夾內容_所以整包壓得住()
+    {
+        // 這支是 POST，玩家每勾一件事就重來一次，快取不了——所以它的大小是唯一會一直付的成本。
+        // 拆開之前是 877 KB（同一則事件在五袋裡各一份完整拷貝），六篇還沒謄。
+        // 上限抓 250 KB：現在遠低於它，第 16–21 篇再長也不該撞到；撞到就代表內容又漏回來了。
+        var client = _factory.CreateClient();
+        var request = new PlayerStateRequest { Playthrough = 1 };
+
+        var response = await client.PostAsJsonAsync("/api/plan", request, Json);
+        var bytes = (await response.Content.ReadAsByteArrayAsync()).Length;
+
+        Assert.That(bytes, Is.LessThan(250_000), $"/api/plan 回應 {bytes:N0} bytes");
+    }
+
+    [TestCase("/api/events")]
+    [TestCase("/api/loadout")]
+    public async Task 內容那兩包帶_ETag_第二次只回_304(string url)
+    {
+        // 內容整個部署期間不變，前端拿一次就夠。這是拆開 /api/plan 之後另一半的省法：
+        // 少掉的那 800 KB 不能變成每次載入都重抓一次的 800 KB。
+        var client = _factory.CreateClient();
+
+        var first = await client.GetAsync(url);
+        var etag = first.Headers.ETag;
+
+        Assert.That(etag, Is.Not.Null, $"{url} 沒給 ETag");
+
+        client.DefaultRequestHeaders.IfNoneMatch.Add(etag!);
+        var second = await client.GetAsync(url);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(first.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            Assert.That(second.StatusCode, Is.EqualTo(HttpStatusCode.NotModified));
+            Assert.That(first.Headers.CacheControl?.NoCache, Is.True, "檔名沒帶雜湊，不能讓人拿著舊的不放");
         });
     }
 }

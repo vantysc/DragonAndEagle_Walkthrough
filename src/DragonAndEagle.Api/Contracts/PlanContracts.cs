@@ -48,11 +48,26 @@ public sealed record PlayerStateRequest
 /// </remarks>
 public sealed record LoadoutEntry(LoadoutItem Item, string SourceTitle, int SourceArticle);
 
-/// <summary>待辦清單上的一則事件，附上它的條件目前過不過得了、以及該擺在哪一段。</summary>
-public sealed record PlannedEvent(
-    GuideEvent Event,
+/// <summary>待辦清單上的一則事件：只給 id，加上它的條件過不過得了、該擺在哪一段。</summary>
+public sealed record PlannedEventRef(
+    string EventId,
     RequirementOutcome Requirements,
     PlanPlacement Placement);
+
+/// <summary>被排除的事件，只給 id。原因與說明是算出來的，所以留在這裡。</summary>
+public sealed record ExcludedEventRef(string EventId, ExclusionReason Reason, string Message);
+
+/// <summary>錯過風險報告，兩袋都只給 id。</summary>
+public sealed record MissableRefs(
+    IReadOnlyList<string> Overdue,
+    IReadOnlyList<string> PendingInRegion);
+
+/// <summary>配裝建議：項目與來源都只給 id，剩下的是算出來的。</summary>
+public sealed record LoadoutAdviceRef(
+    string ItemId,
+    string SourceEventId,
+    RequirementOutcome Requirements,
+    bool Obtained);
 
 /// <summary>
 /// 「我現在該做什麼」的完整答案。
@@ -60,12 +75,18 @@ public sealed record PlannedEvent(
 /// <remarks>
 /// 被排除的事件也一起回傳。玩家最想知道的往往不是「還有什麼可以做」，而是
 /// 「為什麼攻略寫的這個東西我這裡沒有」——靜靜濾掉只會讓人以為自己漏了。
+/// <para>
+/// 五袋都只回 id，不夾事件內容。同一則事件本來會在 <c>Upcoming</c>／<c>Missables</c>／
+/// <c>Loadout</c> 裡各出現一份完整拷貝，第 15 篇謄完時整包已經 877 KB——而這支是 POST，
+/// 每勾一件事就重來一次，快取不了。內容改走 <c>GET /api/events</c> 與 <c>/api/loadout</c>：
+/// 那兩包整個部署期間不變，前端拿一次就夠，之後只吃 304。
+/// </para>
 /// </remarks>
 public sealed record PlanResponse(
     ProgressPosition Position,
-    IReadOnlyList<PlannedEvent> Upcoming,
-    IReadOnlyList<PlannedEvent> Deferred,
-    IReadOnlyList<ExcludedEvent> Excluded,
-    MissableReport Missables,
+    IReadOnlyList<PlannedEventRef> Upcoming,
+    IReadOnlyList<PlannedEventRef> Deferred,
+    IReadOnlyList<ExcludedEventRef> Excluded,
+    MissableRefs Missables,
     MoralityReport Morality,
-    IReadOnlyList<LoadoutAdvice> Loadout);
+    IReadOnlyList<LoadoutAdviceRef> Loadout);

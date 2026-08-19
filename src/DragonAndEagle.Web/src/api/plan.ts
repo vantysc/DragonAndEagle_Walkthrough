@@ -92,6 +92,19 @@ export interface RequirementOutcome {
  */
 export type PlanPlacement = 'Todo' | 'Revisit' | 'WaitingOnRequirement' | 'Remember'
 
+/*
+ * 底下成對出現的 `XxxRef` 與 `Xxx`：前者是 `/api/plan` 真正回來的東西（只有 id），
+ * 後者是接上內容之後的樣子。計畫本身不夾事件內容——同一則事件本來會在五袋裡各一份
+ * 完整拷貝，而這支是 POST、每勾一件事就重來一次，快取不了。內容改走可快取的
+ * `GET /api/events` 與 `/api/loadout`，由 `lib/guideData.ts` 接起來。
+ */
+
+export interface PlannedEventRef {
+  eventId: string
+  requirements: RequirementOutcome
+  placement: PlanPlacement
+}
+
 export interface PlannedEvent {
   event: GuideEvent
   requirements: RequirementOutcome
@@ -99,6 +112,12 @@ export interface PlannedEvent {
 }
 
 export type ExclusionReason = 'NewGamePlusOnly' | 'OriginMismatch' | 'RouteMismatch'
+
+export interface ExcludedEventRef {
+  eventId: string
+  reason: ExclusionReason
+  message: string
+}
 
 export interface ExcludedEvent {
   event: GuideEvent
@@ -109,6 +128,11 @@ export interface ExcludedEvent {
 export interface ProgressPosition {
   order: number
   region: string
+}
+
+export interface MissableRefs {
+  overdue: string[]
+  pendingInRegion: string[]
 }
 
 export interface MissableReport {
@@ -195,6 +219,13 @@ export interface LoadoutEntry {
   sourceArticle: number
 }
 
+export interface LoadoutAdviceRef {
+  itemId: string
+  sourceEventId: string
+  requirements: RequirementOutcome
+  obtained: boolean
+}
+
 /** 配裝項目 + 「你走到了沒、拿到了沒、用得上沒」。 */
 export interface LoadoutAdvice {
   item: LoadoutItem
@@ -204,6 +235,18 @@ export interface LoadoutAdvice {
   obtained: boolean
 }
 
+/** `/api/plan` 回來的原樣：五袋都只有 id。 */
+export interface PlanResponseWire {
+  position: ProgressPosition
+  upcoming: PlannedEventRef[]
+  deferred: PlannedEventRef[]
+  excluded: ExcludedEventRef[]
+  missables: MissableRefs
+  morality: MoralityReport
+  loadout: LoadoutAdviceRef[]
+}
+
+/** 接上內容之後的計畫。畫面上用的是這個形狀。 */
 export interface PlanResponse {
   position: ProgressPosition
   upcoming: PlannedEvent[]
@@ -238,7 +281,10 @@ export interface Vocabulary {
 }
 
 export const fetchPlan = (state: PlayerStateRequest) =>
-  postJson<PlanResponse>('/api/plan', state)
+  postJson<PlanResponseWire>('/api/plan', state)
+
+/** 全部事件。內容整包不變，帶 ETag，所以第二次之後只吃 304。 */
+export const fetchEvents = () => getJson<GuideEvent[]>('/api/events')
 
 export const fetchVocabulary = () => getJson<Vocabulary>('/api/vocabulary')
 
