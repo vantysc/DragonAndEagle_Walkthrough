@@ -78,7 +78,7 @@ public class ShippedGuideDataTests
     }
 
     [Test]
-    public void 第_0_到_19_篇的事件都在()
+    public void 第_0_到_20_篇的事件都在()
     {
         // 序章、荊襄、三主城、前期隊友、江東，加上第 6–8 篇的江南篇收尾、第 9 篇的中原開章、
         // 第 10 篇的大天王寺到隊友找回、第 11 篇的宋王府密信、西域、藏穴谷，
@@ -86,7 +86,7 @@ public class ShippedGuideDataTests
         // 第 13 篇的漠北雪原、寒玉洞、昆彌王墓，
         // 第 14 篇的少林寺、再入琅嬛閣、黑白劍神、破廟線結局，
         // 第 15 篇的全真線、東書線，第 16 篇的少林寺線、小江東線，
-        // 第 17 篇的衡山線、第 18 篇的北孤線，與第 19 篇的西博線。
+        // 第 17 篇的衡山線、第 18 篇的北孤線、第 19 篇的西博線，與第 20 篇的金烏線。
         // 謄一篇就把上限往上推一格，漏掉整篇的話只有這裡看得出來——別的測試都只看單筆。
         var byArticle = Dataset.Events
             .GroupBy(e => e.Article)
@@ -94,7 +94,7 @@ public class ShippedGuideDataTests
 
         Assert.Multiple(() =>
         {
-            foreach (var article in Enumerable.Range(0, 20))
+            foreach (var article in Enumerable.Range(0, 21))
             {
                 Assert.That(
                     byArticle.GetValueOrDefault(article),
@@ -777,6 +777,52 @@ public class ShippedGuideDataTests
             Assert.That(mercy.Recommended, Is.True, "感化才走得到西廟");
             Assert.That(duel.Recommended, Is.False);
             Assert.That(finale.Missable, Is.True);
+        });
+    }
+
+    [Test]
+    public void 第_20_篇整篇都是金烏線()
+    {
+        // 金烏線的分岔不在這一篇，而在第 9 篇（a09-06 選 3），所以第 20 篇沒有「分歧之前」
+        // 那幾筆——每一件事都已經在線上了。漏填 routes 的話會灌進所有人的待辦。
+        var offRoute = Dataset.Events
+            .Where(e => e.Article == 20 && !e.Routes.SequenceEqual(new[] { "金烏線" }))
+            .Select(e => e.Id)
+            .ToList();
+
+        Assert.That(offRoute, Is.Empty, () => $"這幾筆沒標成金烏線專屬：{string.Join("、", offRoute)}");
+    }
+
+    [Test]
+    public void 走金烏線就進不了小江東與衡山()
+    {
+        // 20.md:278 與 20.md:500 的兩條反向限制。requires 表達不了「已經站隊了就做不到」，
+        // 只能從分岔那一頭用 locksEvents 指過去——而分岔遠在第 9 篇，最容易忘。
+        var fork = Dataset.Events.Single(e => e.Id == "a09-06");
+        var goldenCrow = fork.Choices.Single(c => c.Route == "金烏線");
+
+        Assert.That(
+            goldenCrow.LocksEvents,
+            Is.EquivalentTo(new[] { "a16-32", "a17-04" }),
+            "a16-32 是加入小江東，a17-04 是拜入衡山派");
+    }
+
+    [Test]
+    public void 火摺子沒買到金烏線就少一本藥王悟真篇()
+    {
+        // 限時商店買的一件五塊錢的雜物，卡著後面 130 醫術那條線。兩筆都要是 missable，
+        // 而且買的那筆一定要排在用的那筆前面。
+        var flint = Dataset.Events.Single(e => e.Id == "a20-03");
+        var book = Dataset.Events.Single(e => e.Id == "a20-05");
+        var palm = Dataset.Events.Single(e => e.Id == "a20-15");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(flint.Missable, Is.True);
+            Assert.That(book.Missable, Is.True);
+            Assert.That(flint.Order, Is.LessThan(book.Order));
+            Assert.That(book.Order, Is.LessThan(palm.Order));
+            Assert.That(palm.Requires, Is.EquivalentTo(new[] { "醫術≥130" }));
         });
     }
 

@@ -1658,6 +1658,167 @@
     "endgame": true
   },
   {
+    "id": "藥王悟真篇",
+    "category": "特性",
+    "fromEvent": "a20-05",
+    "routes": ["金烏線"],
+    "advice": "醫術 +60。要在大天王寺的限時人骨商店先花 5 骨買火摺子（a20-03），才照得出地牢牆上這本。它是後面湊 130 醫術換《藥王神掌》的關鍵。",
+    "endgame": false
+  },
+  {
+    "id": "漠北飛狐步",
+    "category": "武功",
+    "fromEvent": "a20-18",
+    "routes": ["金烏線"],
+    "trait": "雪山飛狐步",
+    "advice": "胡漠北在大天王寺門口入隊時就給。換位還加暴擊，可惜等級低了點。",
+    "endgame": true
+  },
+  {
+    "id": "藥王毒掌",
+    "category": "武功",
+    "fromEvent": "a20-14",
+    "routes": ["金烏線"],
+    "advice": "沒特性。金烏線的藥王神是自己人，東西直接給，不必像正線那樣打完再偷。",
+    "endgame": true
+  },
+  {
+    "id": "藥王神掌",
+    "category": "武功",
+    "fromEvent": "a20-15",
+    "routes": ["金烏線"],
+    "requires": ["醫術≥130"],
+    "trait": "天地根性",
+    "advice": "還能加血，很好用。醫術靠《藥王悟真篇》的 +60 加汴梁鐵匠鋪的藥劍湊。",
+    "endgame": true
+  },
+  {
+    "id": "祝虎招魂術",
+    "category": "武功",
+    "fromEvent": "a20-17",
+    "routes": ["金烏線"],
+    "requires": ["特殊≥180"],
+    "advice": "沒特性，玩具。第一次選拒絕還能多拿一個《不好用的祝虎招魂術》開圖鑑，開完讀檔即可。",
+    "endgame": true
+  },
+  {
+    "id": "祝虎魅惑術",
+    "category": "武功",
+    "fromEvent": "a20-17",
+    "routes": ["金烏線"],
+    "requires": ["特殊≥180"],
+    "advice": "跟招魂術同一次對話拿的，一樣沒特性。",
+    "endgame": true
+  },
+  {
+    "id": "反兩儀劍法",
+    "category": "武功",
+    "fromEvent": "a20-18",
+    "routes": ["金烏線"],
+    "advice": "胡漠北給的，沒特性。",
+    "endgame": true
+  },
+  {
+    "id": "反兩儀刀法",
+    "category": "武功",
+    "fromEvent": "a20-18",
+    "routes": ["金烏線"],
+    "advice": "跟反兩儀劍法同一次給，一樣沒特性。",
+    "endgame": true
+  },
+  {
+    "id": "雪浪柔雲劍法",
+    "category": "武功",
+    "fromEvent": "a20-20",
+    "routes": ["金烏線"],
+    "requires": ["悟性≥26"],
+    "trait": "柔雲勁",
+    "advice": "何文若自創的身法劍。前提是第 11 篇道德 5 以下把他救成了（a11-06），而且金烏線才收得進隊（a20-08）。",
+    "endgame": true
+  },
+  {
+    "id": "情真意假金蛇劍法",
+    "category": "武功",
+    "fromEvent": "a20-21",
+    "routes": ["金烏線"],
+    "requires": ["悟性≥28"],
+    "trait": "暮暮朝朝式",
+    "advice": "何文若的第二本，一樣是帶特性的身法劍。兩本都值得拿。",
+    "endgame": true
+  },
+  {
+    "id": "祝虎聖火令",
+    "category": "武功",
+    "fromEvent": "a20-32",
+    "routes": ["金烏線"],
+    "requires": ["刀法≥200"],
+    "advice": "刀法 200 觸發祝虎謀的特殊對話，選拒絕自宮才告白得成。不告白也是這本，差在結局不一樣。原文提醒這一版男號拿不到。",
+    "endgame": true
+  },
+  {
+    "id": "祝虎辟邪刀法",
+    "category": "武功",
+    "fromEvent": "a20-32",
+    "routes": ["金烏線"],
+    "requires": ["刀法≥200"],
+    "advice": "辟邪劍譜的刀法版，同意自宮才給——跟《祝虎聖火令》二選一。原文提醒這一版男號拿不到。",
+    "endgame": true
+  },
+  {
+    "id": "胎藏金剛不動明王",
+    "category": "武功",
+    "fromEvent": "a20-33",
+    "routes": ["金烏線"],
+    "advice": "威脅靈蹤拿的。無特性、只有 1 級，站著不動捱打的玩具。",
+    "endgame": true
+  },
+  {
+    "id": "密宗大日金剛頂",
+    "category": "武功",
+    "fromEvent": "a20-35",
+    "routes": ["金烏線"],
+    "requires": ["根骨≥26"],
+    "trait": "大疏無畏",
+    "advice": "跟靈蹤對話給的，特性不入連鎖。",
+    "endgame": true
+  },
+  {
+    "id": "密宗龍象般若禪功",
+    "category": "武功",
+    "fromEvent": "a20-36",
+    "routes": ["金烏線"],
+    "requires": ["根骨≥28"],
+    "trait": "十龍十象之力",
+    "advice": "要帶著少林寺藏經閣的「大日金剛經」（a20-30）。連鎖「龍象般若十八泥犁」的七號位要【攻不破摔不爛】或【日月同輝】。",
+    "endgame": true
+  },
+  {
+    "id": "換日偷天",
+    "category": "特性",
+    "fromEvent": "a20-37",
+    "routes": ["金烏線"],
+    "advice": "跟金烏王府裡的何文若對話，看他跟靈蹤吵嘴就給。配前面那幾本密宗武功用。",
+    "endgame": true
+  },
+  {
+    "id": "冰火陰陽訣",
+    "category": "武功",
+    "fromEvent": "a20-38",
+    "routes": ["金烏線"],
+    "requires": ["根骨≥30"],
+    "trait": "調陰理陽功",
+    "advice": "紫髯龍王旁邊的蒲團領悟的絕學。每回合加灼燒看似自殘，但特性無視灼燒——配掌法火焰刀與波斯熾焰刀就是人形噴火坦克。",
+    "endgame": true
+  },
+  {
+    "id": "四十九枚連珠彈",
+    "category": "武功",
+    "fromEvent": "a20-12",
+    "routes": ["金烏線"],
+    "advice": "回燕京金烏王府覆命時，進門右下角撿的。同一處進門還有個道德 −1 的丸子。",
+    "endgame": true
+  },
+  {
     "id": "少林心法",
     "category": "心法",
     "fromEvent": "a04-17",
