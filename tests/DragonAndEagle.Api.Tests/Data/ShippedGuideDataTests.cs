@@ -78,14 +78,14 @@ public class ShippedGuideDataTests
     }
 
     [Test]
-    public void 第_0_到_16_篇的事件都在()
+    public void 第_0_到_17_篇的事件都在()
     {
         // 序章、荊襄、三主城、前期隊友、江東，加上第 6–8 篇的江南篇收尾、第 9 篇的中原開章、
         // 第 10 篇的大天王寺到隊友找回、第 11 篇的宋王府密信、西域、藏穴谷，
         // 第 12 篇的終南山密庫、夜探宋王府、丐幫崆峒衡山三處救援，
         // 第 13 篇的漠北雪原、寒玉洞、昆彌王墓，
         // 第 14 篇的少林寺、再入琅嬛閣、黑白劍神、破廟線結局，
-        // 第 15 篇的全真線、東書線，與第 16 篇的少林寺線、小江東線。
+        // 第 15 篇的全真線、東書線，第 16 篇的少林寺線、小江東線，與第 17 篇的衡山線。
         // 謄一篇就把上限往上推一格，漏掉整篇的話只有這裡看得出來——別的測試都只看單筆。
         var byArticle = Dataset.Events
             .GroupBy(e => e.Article)
@@ -93,7 +93,7 @@ public class ShippedGuideDataTests
 
         Assert.Multiple(() =>
         {
-            foreach (var article in Enumerable.Range(0, 17))
+            foreach (var article in Enumerable.Range(0, 18))
             {
                 Assert.That(
                     byArticle.GetValueOrDefault(article),
@@ -418,7 +418,7 @@ public class ShippedGuideDataTests
     {
         // 「已經有門派就邀不到」是反向條件，requires 表達不了，只能從入幫那一頭用 locksEvents 指回來。
         // 第 11 篇兩個小江東路口、第 12 篇丐幫幫主與衡山拜入、第 13 篇全真派、第 14 篇少林寺，
-        // 加上第 15 篇正式拜師的全真與東書、第 16 篇的少林與小江東。一個都不能漏。
+        // 加上第 15 篇正式拜師的全真與東書、第 16 篇的少林與小江東、第 17 篇的衡山。一個都不能漏。
         var joins = Dataset.Events
             .SelectMany(e => e.Choices)
             .Where(c => c.LocksEvents.Contains("a10-36"))
@@ -426,10 +426,10 @@ public class ShippedGuideDataTests
 
         Assert.That(
             joins,
-            Has.Count.EqualTo(10),
+            Has.Count.EqualTo(11),
             "入幫的路口：小江東當幫主、直接入小江東、丐幫當幫主、拜入衡山派、"
                 + "第 13 篇加入全真派、入少林寺，加上第 15 篇正式拜師的全真與東書、"
-                + "第 16 篇的拜入少林與加入小江東");
+                + "第 16 篇的拜入少林與加入小江東、第 17 篇的拜入衡山派");
         Assert.That(
             joins.Where(c => c.LocksEvents.Contains("a12-26")).ToList(),
             Has.Count.EqualTo(3),
@@ -611,6 +611,54 @@ public class ShippedGuideDataTests
             Assert.That(join.Route, Is.EqualTo("小江東線"));
             Assert.That(join.Unlocks, Is.EquivalentTo(new[] { "鬼手歸隊", "宮商羽歸隊" }));
             Assert.That(join.LocksEvents, Does.Contain("a10-36"), "入幫就收不到大黃狗");
+        });
+    }
+
+    [Test]
+    public void 第_17_篇除了拜師之前的幾筆之外都標了路線()
+    {
+        var unrouted = Dataset.Events
+            .Where(e => e.Article == 17 && e.Routes.Count == 0)
+            .Select(e => e.Id)
+            .ToList();
+
+        Assert.That(
+            unrouted,
+            Is.EquivalentTo(new[] { "a17-01", "a17-02", "a17-03", "a17-04" }),
+            "不分路線的只有：踢館這條替代路、進門的劇情與掌門劍，以及分歧點本身");
+    }
+
+    [Test]
+    public void 太玄經的儒門解法東書與衡山兩條線都看得到()
+    {
+        // 17.md:38 說的是無名島那本的正規替代路：入了儒門才拿得到「更怪的怪圖」。
+        // 它是全站唯一一筆同時屬於兩條線的事件，所以特別釘一條——別的地方寫成這樣都是漏標。
+        var taixuan = Dataset.Events.Single(e => e.Id == "a17-12");
+        var multi = Dataset.Events.Where(e => e.Routes.Count > 1).Select(e => e.Id).ToList();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(taixuan.Routes, Is.EquivalentTo(new[] { "東書線", "衡山線" }));
+            Assert.That(multi, Is.EquivalentTo(new[] { "a17-12" }));
+        });
+    }
+
+    [Test]
+    public void 衡山線報名之後還有炎婆那段支線()
+    {
+        // 別條線報名武林會就直接結束了，衡山線不是——順序寫反的話玩家會錯過第二本十星。
+        var signUp = Dataset.Events.Single(e => e.Id == "a17-23");
+        var yanpo = Dataset.Events.Single(e => e.Id == "a17-24");
+        var ending = Dataset.Events.Single(e => e.Id == "a17-25");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(signUp.Order, Is.LessThan(yanpo.Order));
+            Assert.That(yanpo.Order, Is.LessThan(ending.Order));
+            Assert.That(
+                new[] { signUp, yanpo, ending },
+                Has.All.Matches<GuideEvent>(e => e.Missable),
+                "三筆都是錯過就沒了");
         });
     }
 
