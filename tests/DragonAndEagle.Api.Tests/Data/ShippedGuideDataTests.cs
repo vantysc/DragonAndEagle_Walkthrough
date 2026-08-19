@@ -78,13 +78,14 @@ public class ShippedGuideDataTests
     }
 
     [Test]
-    public void 第_0_到_14_篇的事件都在()
+    public void 第_0_到_15_篇的事件都在()
     {
         // 序章、荊襄、三主城、前期隊友、江東，加上第 6–8 篇的江南篇收尾、第 9 篇的中原開章、
         // 第 10 篇的大天王寺到隊友找回、第 11 篇的宋王府密信、西域、藏穴谷，
         // 第 12 篇的終南山密庫、夜探宋王府、丐幫崆峒衡山三處救援，
         // 第 13 篇的漠北雪原、寒玉洞、昆彌王墓，
-        // 與第 14 篇的少林寺、再入琅嬛閣、黑白劍神、破廟線結局。
+        // 第 14 篇的少林寺、再入琅嬛閣、黑白劍神、破廟線結局，
+        // 與第 15 篇的全真線、東書線。
         // 謄一篇就把上限往上推一格，漏掉整篇的話只有這裡看得出來——別的測試都只看單筆。
         var byArticle = Dataset.Events
             .GroupBy(e => e.Article)
@@ -92,7 +93,7 @@ public class ShippedGuideDataTests
 
         Assert.Multiple(() =>
         {
-            foreach (var article in Enumerable.Range(0, 15))
+            foreach (var article in Enumerable.Range(0, 16))
             {
                 Assert.That(
                     byArticle.GetValueOrDefault(article),
@@ -417,7 +418,7 @@ public class ShippedGuideDataTests
     {
         // 「已經有門派就邀不到」是反向條件，requires 表達不了，只能從入幫那一頭用 locksEvents 指回來。
         // 第 11 篇兩個小江東路口、第 12 篇丐幫幫主與衡山拜入、第 13 篇全真派、第 14 篇少林寺，
-        // 六個路口一個都不能漏。
+        // 加上第 15 篇正式拜師的全真與東書。一個都不能漏。
         var joins = Dataset.Events
             .SelectMany(e => e.Choices)
             .Where(c => c.LocksEvents.Contains("a10-36"))
@@ -425,8 +426,9 @@ public class ShippedGuideDataTests
 
         Assert.That(
             joins,
-            Has.Count.EqualTo(6),
-            "入幫的路口有六個：小江東當幫主、直接入小江東、丐幫當幫主、拜入衡山派、加入全真派、入少林寺");
+            Has.Count.EqualTo(8),
+            "入幫的路口：小江東當幫主、直接入小江東、丐幫當幫主、拜入衡山派、"
+                + "第 13 篇加入全真派、入少林寺，加上第 15 篇正式拜師的全真與東書");
         Assert.That(
             joins.Where(c => c.LocksEvents.Contains("a12-26")).ToList(),
             Has.Count.EqualTo(3),
@@ -486,6 +488,79 @@ public class ShippedGuideDataTests
             .ToList();
 
         Assert.That(risers.Select(e => e.MoralityAfter), Is.EqualTo(new int?[] { 35 }));
+    }
+
+    [Test]
+    public void 字彙表裡的十一條路線一條都不少()
+    {
+        // GuideVocabulary 一開始就預告了十一條。少一條的話，謄到那一篇時 routes 一填就
+        // 過不了驗證，而錯誤訊息只會說「路線名不在字彙表裡」，不會提醒你是整批漏掉。
+        string[] expected =
+        [
+            "江湖線", "羽衣線", "金烏線", "破廟線", "全真線", "東書線",
+            "少林寺線", "小江東線", "衡山線", "北孤線", "西博線",
+        ];
+
+        Assert.That(Dataset.Vocabulary.Routes, Is.EquivalentTo(expected));
+    }
+
+    [Test]
+    public void 第_15_篇除了共通的幾筆之外都標了路線()
+    {
+        // 第 15 篇起是互斥路線。漏填 routes 的那一筆會對所有路線都顯示，
+        // 把兩百多件不相干的事灌進別人的待辦——這是這一階段最容易犯的錯。
+        var unrouted = Dataset.Events
+            .Where(e => e.Article == 15 && e.Routes.Count == 0)
+            .Select(e => e.Id)
+            .ToList();
+
+        Assert.That(
+            unrouted,
+            Is.EquivalentTo(new[] { "a15-01", "a15-02", "a15-03", "a15-24", "a15-25" }),
+            "不分路線的只有：南婆那題的修正、拜師前的準備、兩個分歧點本身"
+                + "（還沒選就看得到才叫分歧），以及「沒拜東書才回收得了上官楠」");
+    }
+
+    [Test]
+    public void 全真與東書的事件各自只屬於自己那條線()
+    {
+        var article15 = Dataset.Events.Where(e => e.Article == 15).ToList();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                article15.Where(e => e.Routes.Contains("全真線")).ToList(),
+                Has.Count.EqualTo(20),
+                "全真線從入門三書到退門共 20 件（分歧點 a15-03 本身不算）");
+            Assert.That(
+                article15.Where(e => e.Routes.Contains("東書線")).ToList(),
+                Has.Count.EqualTo(17),
+                "東書線從入門三書到退門共 17 件（分歧點 a15-24 本身不算）");
+            Assert.That(
+                article15,
+                Has.None.Matches<GuideEvent>(e => e.Routes.Count > 1),
+                "第 15 篇的兩條線互斥，沒有一筆同時屬於兩條");
+        });
+    }
+
+    [Test]
+    public void 南婆那題的修正兩個選項對得起來()
+    {
+        // 15.md 開頭回頭改了第 11 篇的這一題：要選冷漠木妹子才會告白。
+        // 這種跨篇的修正最容易謄丟，所以釘一條。
+        var nanpo = Dataset.Events.Single(e => e.Id == "a11-37");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(nanpo.Missable, Is.True);
+            Assert.That(
+                nanpo.Choices.Single(c => c.Unlocks.Contains("木晚風告白")).Recommended,
+                Is.False,
+                "告白那條要放棄道德 +1，全站的道德時間軸是照選俠義推的");
+            Assert.That(
+                nanpo.Choices.Single(c => c.Recommended).Locks,
+                Does.Contain("木晚風告白"));
+        });
     }
 
     [Test]
