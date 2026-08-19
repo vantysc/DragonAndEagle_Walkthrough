@@ -1374,6 +1374,135 @@
     "endgame": true
   },
   {
+    "id": "參商劍法",
+    "category": "武功",
+    "fromEvent": "a18-09",
+    "routes": ["北孤線"],
+    "trait": "動若參商",
+    "advice": "拜師的見面禮。特性不入連鎖。",
+    "endgame": false
+  },
+  {
+    "id": "北孤傳人",
+    "category": "特性",
+    "fromEvent": "a18-09",
+    "routes": ["北孤線"],
+    "advice": "入門就給，沒有門檻。",
+    "endgame": true
+  },
+  {
+    "id": "狂風弄潮勁",
+    "category": "特性",
+    "fromEvent": "a18-11",
+    "routes": ["北孤線"],
+    "advice": "拿菩斯曲蛇蛇膽（a01-37）跟大丑雕換的。北孤連鎖「北孤隱世動若參商」九號位——配七號位的【一通百通】就是最省事的組法。走北孤線的話，那顆蛇膽從第 1 篇就要留著別給主角吃。",
+    "endgame": true
+  },
+  {
+    "id": "玄鐵無鋒重劍法",
+    "category": "武功",
+    "fromEvent": "a18-12",
+    "requires": ["悟性≥30"],
+    "routes": ["北孤線"],
+    "trait": "大巧不工",
+    "advice": "身上要帶著玄鐵無鋒劍（那把不能裝備）。特性不入連鎖。",
+    "endgame": true
+  },
+  {
+    "id": "芸娘劍法",
+    "category": "武功",
+    "fromEvent": "a18-13",
+    "requires": ["道德≥26"],
+    "routes": ["北孤線"],
+    "trait": "開陽增一",
+    "advice": "北孤三本劍法裡最強的一本，效果不差，只是等級上限低了點。一定要先拿它再往下嗑道德（a18-16），順序反了就少一本。",
+    "endgame": true
+  },
+  {
+    "id": "天地孤影任我行",
+    "category": "武功",
+    "fromEvent": "a18-14",
+    "requires": ["道德≤23"],
+    "routes": ["北孤線"],
+    "trait": "孤星迥泛",
+    "advice": "低道德那一組的第一本，特性入北孤連鎖九號位。靠「世世恨生丸」把道德壓下來就拿得到，不必真的走低道德流。",
+    "endgame": true
+  },
+  {
+    "id": "一葦渡江劍法",
+    "category": "武功",
+    "fromEvent": "a18-15",
+    "requires": ["道德≤4"],
+    "routes": ["北孤線"],
+    "trait": "一葦渡江",
+    "advice": "三本裡門檻最低的那一端，特性一樣入北孤連鎖九號位。嗑藥流程見 a18-16。",
+    "endgame": true
+  },
+  {
+    "id": "獨孤蕩劍式",
+    "category": "武功",
+    "fromEvent": "a18-17",
+    "requires": ["定力≥28"],
+    "routes": ["北孤線"],
+    "trait": "歸妹趨無妄",
+    "advice": "拿太湖底收阿夏那裡的怪圖換的。特性入北孤連鎖九號位。",
+    "endgame": true
+  },
+  {
+    "id": "一通百通",
+    "category": "特性",
+    "fromEvent": "a18-18",
+    "routes": ["北孤線"],
+    "advice": "北孤連鎖唯一的七號位，所以走這條線非拿不可。條件是儒釋道邪四本根基武學都在身上——不用學、不用裝備，帶著就行。蒙古小村開放更換根基之後湊起來很容易了。",
+    "endgame": true
+  },
+  {
+    "id": "匿影藏形",
+    "category": "特性",
+    "fromEvent": "a18-19",
+    "requires": ["定力≥26"],
+    "routes": ["北孤線"],
+    "advice": "要帶琅嬛閣大廳的「甘石心經」。同一本小江東那邊要拿來換【精打細算】（a16-47），兩條線只挑得了一個。",
+    "endgame": true
+  },
+  {
+    "id": "五韻素心功",
+    "category": "武功",
+    "fromEvent": "a18-20",
+    "requires": ["根骨≥28"],
+    "routes": ["北孤線"],
+    "trait": "五韻素心",
+    "advice": "要帶無名島輕功 1000 箱子的「雲笈七箋」。那本同時是全真線《清微天樞劍》與小江東【來去如風】的鑰匙，三條線只能挑一個。特性不入連鎖。",
+    "endgame": true
+  },
+  {
+    "id": "參商心決",
+    "category": "武功",
+    "fromEvent": "a18-21",
+    "requires": ["悟性≥30", "定力≥24"],
+    "routes": ["北孤線"],
+    "trait": "山澤變風雷",
+    "advice": "出門那個蒲團領悟的自創武學，更新後才加的。自創武學照例不入連鎖。",
+    "endgame": true
+  },
+  {
+    "id": "參商九式",
+    "category": "武功",
+    "fromEvent": "a18-23",
+    "routes": ["北孤線"],
+    "trait": "料敵機先",
+    "advice": "開武林大會時北孤最後給的。特性不入連鎖。",
+    "endgame": true
+  },
+  {
+    "id": "北孤套裝",
+    "category": "裝備",
+    "fromEvent": "a18-23",
+    "routes": ["北孤線"],
+    "advice": "跟《參商九式》同一段給的。「孤」獨身一人時更強。踢館殺北孤（a18-07）也拿得到，但那樣就拜不了師，其餘全泡湯——不划算。",
+    "endgame": true
+  },
+  {
     "id": "少林心法",
     "category": "心法",
     "fromEvent": "a04-17",

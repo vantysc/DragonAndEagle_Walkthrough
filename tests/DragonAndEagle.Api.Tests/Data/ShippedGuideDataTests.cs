@@ -78,14 +78,15 @@ public class ShippedGuideDataTests
     }
 
     [Test]
-    public void 第_0_到_17_篇的事件都在()
+    public void 第_0_到_18_篇的事件都在()
     {
         // 序章、荊襄、三主城、前期隊友、江東，加上第 6–8 篇的江南篇收尾、第 9 篇的中原開章、
         // 第 10 篇的大天王寺到隊友找回、第 11 篇的宋王府密信、西域、藏穴谷，
         // 第 12 篇的終南山密庫、夜探宋王府、丐幫崆峒衡山三處救援，
         // 第 13 篇的漠北雪原、寒玉洞、昆彌王墓，
         // 第 14 篇的少林寺、再入琅嬛閣、黑白劍神、破廟線結局，
-        // 第 15 篇的全真線、東書線，第 16 篇的少林寺線、小江東線，與第 17 篇的衡山線。
+        // 第 15 篇的全真線、東書線，第 16 篇的少林寺線、小江東線，
+        // 第 17 篇的衡山線，與第 18 篇的北孤線。
         // 謄一篇就把上限往上推一格，漏掉整篇的話只有這裡看得出來——別的測試都只看單筆。
         var byArticle = Dataset.Events
             .GroupBy(e => e.Article)
@@ -93,7 +94,7 @@ public class ShippedGuideDataTests
 
         Assert.Multiple(() =>
         {
-            foreach (var article in Enumerable.Range(0, 18))
+            foreach (var article in Enumerable.Range(0, 19))
             {
                 Assert.That(
                     byArticle.GetValueOrDefault(article),
@@ -134,10 +135,16 @@ public class ShippedGuideDataTests
         //
         // 反過來的方向不成立，別加：攻略會在路過時先提「這個要道德 10，後面再回來」，
         // 所以高門檻的事件本來就會出現在低道德期中間（例如 a02-09 的李大路）。
+        //
+        // 唯一的例外是第 18 篇的「世世恨生丸」（a18-16）：北孤只看當下的道德，而丸子讓玩家
+        // 在原地把道德一路砍回 5 以下，把三本劍法一次收齊。那是攻略刻意設計的回頭路，不是漏標。
         var pivot = Dataset.MoralityCheckpoints.Single(c => c.Id == "m03-低道德期結束");
+        string[] loweredByPill = ["a18-14", "a18-15"];
 
         var stragglers = Dataset.Events
-            .Where(e => e.Order > pivot.Order && RequiresMoralityAtMost(e, 5))
+            .Where(e => e.Order > pivot.Order
+                && !loweredByPill.Contains(e.Id)
+                && RequiresMoralityAtMost(e, 5))
             .Select(e => e.Id)
             .ToList();
 
@@ -418,7 +425,8 @@ public class ShippedGuideDataTests
     {
         // 「已經有門派就邀不到」是反向條件，requires 表達不了，只能從入幫那一頭用 locksEvents 指回來。
         // 第 11 篇兩個小江東路口、第 12 篇丐幫幫主與衡山拜入、第 13 篇全真派、第 14 篇少林寺，
-        // 加上第 15 篇正式拜師的全真與東書、第 16 篇的少林與小江東、第 17 篇的衡山。一個都不能漏。
+        // 加上第 15 篇正式拜師的全真與東書、第 16 篇的少林與小江東、第 17 篇的衡山、
+        // 第 18 篇的北孤。一個都不能漏。
         var joins = Dataset.Events
             .SelectMany(e => e.Choices)
             .Where(c => c.LocksEvents.Contains("a10-36"))
@@ -426,10 +434,10 @@ public class ShippedGuideDataTests
 
         Assert.That(
             joins,
-            Has.Count.EqualTo(11),
+            Has.Count.EqualTo(12),
             "入幫的路口：小江東當幫主、直接入小江東、丐幫當幫主、拜入衡山派、"
                 + "第 13 篇加入全真派、入少林寺，加上第 15 篇正式拜師的全真與東書、"
-                + "第 16 篇的拜入少林與加入小江東、第 17 篇的拜入衡山派");
+                + "第 16 篇的拜入少林與加入小江東、第 17 篇的拜入衡山派、第 18 篇的拜師北孤");
         Assert.That(
             joins.Where(c => c.LocksEvents.Contains("a12-26")).ToList(),
             Has.Count.EqualTo(3),
@@ -659,6 +667,60 @@ public class ShippedGuideDataTests
                 new[] { signUp, yanpo, ending },
                 Has.All.Matches<GuideEvent>(e => e.Missable),
                 "三筆都是錯過就沒了");
+        });
+    }
+
+    [Test]
+    public void 第_18_篇除了拜師之前的幾筆之外都標了路線()
+    {
+        var unrouted = Dataset.Events
+            .Where(e => e.Article == 18 && e.Routes.Count == 0)
+            .Select(e => e.Id)
+            .ToList();
+
+        Assert.That(
+            unrouted,
+            Is.EquivalentTo(new[]
+            {
+                "a18-01", "a18-02", "a18-03", "a18-04",
+                "a18-05", "a18-06", "a18-07", "a18-08",
+            }),
+            "不分路線的是備丸子、廚娘劍法的前置、拜師之前的劇情、踢館那條替代路，以及分歧點本身");
+    }
+
+    [Test]
+    public void 北孤的三本劍法照道德由高到低排()
+    {
+        // 北孤只判定當下的道德，所以三本要在同一次拜訪裡由高往低嗑丸子拿。順序寫反就少拿兩本。
+        var high = Dataset.Events.Single(e => e.Id == "a18-13");
+        var mid = Dataset.Events.Single(e => e.Id == "a18-14");
+        var low = Dataset.Events.Single(e => e.Id == "a18-15");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(high.Requires, Is.EquivalentTo(new[] { "道德≥26" }));
+            Assert.That(mid.Requires, Is.EquivalentTo(new[] { "道德≤23" }));
+            Assert.That(low.Requires, Is.EquivalentTo(new[] { "道德≤4" }));
+            Assert.That(high.Order, Is.LessThan(mid.Order));
+            Assert.That(mid.Order, Is.LessThan(low.Order));
+        });
+    }
+
+    [Test]
+    public void 廚娘劍法是北孤線的硬前置()
+    {
+        // 05.md 那題選了憐憫（現在的推薦路）就拿不到廚娘劍法，第 18 篇整條後續也就沒了。
+        // 這是跨十三篇的因果，最容易謄丟。
+        var sunGu = Dataset.Events.Single(e => e.Id == "a05-59");
+        var prerequisite = Dataset.Events.Single(e => e.Id == "a18-02");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                sunGu.Choices.Any(c => c.Unlocks.Contains("廚娘劍法")),
+                Is.True,
+                "廚娘劍法只從這一題出來");
+            Assert.That(prerequisite.Missable, Is.True);
         });
     }
 
