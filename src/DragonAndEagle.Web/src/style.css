@@ -15,6 +15,10 @@
   --shadow:
     rgba(0, 0, 0, 0.1) 0 10px 15px -3px, rgba(0, 0, 0, 0.05) 0 4px 6px -2px;
 
+  /* 固定頁首的高度。捲到錨點與命中處時要讓出這麼多，否則會被頁首蓋住。
+     窄螢幕上導覽列排不下會換行，頁首跟著變高，所以這個值也要跟著變。 */
+  --head-h: 72px;
+
   --sans: system-ui, 'Segoe UI', 'Microsoft JhengHei', 'PingFang TC', sans-serif;
   --heading: var(--sans);
   --mono: ui-monospace, Consolas, monospace;
@@ -31,6 +35,10 @@
 
   @media (max-width: 1024px) {
     font-size: 16px;
+  }
+
+  @media (max-width: 640px) {
+    --head-h: 108px;
   }
 }
 
@@ -119,11 +127,18 @@ code {
 .brand {
   display: flex;
   align-items: baseline;
-  gap: 20px;
+  /* 四個名稱加起來在手機上一行放不下，讓它換行，不要擠成沒人看得懂的縮寫 */
+  flex-wrap: wrap;
+  gap: 8px 20px;
   max-width: 860px;
   margin: 0 auto;
   padding: 14px 24px;
   font-size: 15px;
+
+  @media (max-width: 640px) {
+    gap: 8px 16px;
+    padding: 12px 16px;
+  }
 
   a {
     text-decoration: none;
@@ -321,7 +336,7 @@ main {
 .prose {
   h2 {
     /* sticky 的頁首會蓋住錨點，留出讓位的高度 */
-    scroll-margin-top: 72px;
+    scroll-margin-top: var(--head-h);
     margin: 48px 0 16px;
     padding-bottom: 8px;
     border-bottom: 1px solid var(--border);
@@ -904,7 +919,7 @@ select {
 
 /* 從搜尋連過來時，命中的字要標出來，而且捲過去不能被固定頁首蓋住 */
 mark.hit {
-  scroll-margin-top: 72px;
+  scroll-margin-top: var(--head-h);
   padding: 0 2px;
   border-radius: 3px;
   background: var(--accent-bg);

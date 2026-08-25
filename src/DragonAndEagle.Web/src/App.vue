@@ -8,10 +8,11 @@ import { RouterLink, RouterView } from 'vue-router'
       <RouterLink class="brand-name" :to="{ name: 'home' }">
         蒼龍與白鳥<span class="brand-sub">極限收集</span>
       </RouterLink>
-      <RouterLink :to="{ name: 'articles' }">攻略</RouterLink>
+      <!-- 名稱與順序跟首頁那四張卡一致，同一個東西不要有兩種叫法 -->
+      <RouterLink :to="{ name: 'articles' }">遊戲攻略</RouterLink>
       <RouterLink :to="{ name: 'plan' }">進度追蹤</RouterLink>
       <RouterLink :to="{ name: 'loadout' }">配裝表</RouterLink>
-      <RouterLink :to="{ name: 'search' }">搜尋</RouterLink>
+      <RouterLink :to="{ name: 'search' }">網站搜尋</RouterLink>
     </nav>
   </header>
 
