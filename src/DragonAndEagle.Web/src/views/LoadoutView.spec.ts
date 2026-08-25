@@ -40,9 +40,9 @@ function respondWith(entries: LoadoutEntry[], vocabulary: Vocabulary = { routes:
 /** 只看列出來的品名。整頁 text() 會掃到說明文字裡舉例的裝備名，掃出假的命中。 */
 const listed = (wrapper: VueWrapper) => wrapper.findAll('.kit-name').map((n) => n.text())
 
-async function render() {
+async function render(query = '') {
   const router = createRouter({ history: createMemoryHistory(), routes })
-  await router.push('/loadout')
+  await router.push(`/loadout${query}`)
   await router.isReady()
 
   const wrapper = mount(LoadoutView, { global: { plugins: [router] } })
@@ -133,6 +133,25 @@ describe('配裝表', () => {
 
     await wrapper.get('input[type="checkbox"]').setValue(false)
     expect(wrapper.findAll('.coverage')).toHaveLength(0)
+  })
+
+  it('從搜尋帶關鍵字進來會標出命中', async () => {
+    respondWith([entry({ id: '大夏劍', category: '裝備', advice: '過渡期就靠大夏劍' })])
+
+    const wrapper = await render(`?q=${encodeURIComponent('大夏劍')}`)
+
+    // 品名與說明兩處都要標，不然使用者不知道為什麼這件會被搜出來
+    expect(wrapper.findAll('mark.hit').map((m) => m.text())).toEqual(['大夏劍', '大夏劍'])
+  })
+
+  it('從搜尋帶關鍵字進來就先關掉終局篩選', async () => {
+    // 不關的話，命中的若是過渡期的東西，落地是一片空白——看起來像搜尋在騙人
+    respondWith([entry({ id: '大夏劍', category: '裝備', endgame: false })])
+
+    const wrapper = await render(`?q=${encodeURIComponent('大夏劍')}`)
+
+    expect(listed(wrapper)).toEqual(['大夏劍'])
+    expect(wrapper.get('input[type="checkbox"]').element).toHaveProperty('checked', false)
   })
 
   it('讀不到就說讀不到，不要留白畫面', async () => {

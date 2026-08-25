@@ -7,14 +7,20 @@ namespace DragonAndEagle.Api.Rules;
 /// <summary>原文裡的一段命中，附上它落在哪一篇的哪個地點。</summary>
 public sealed record ArticleHit(int Article, string ArticleTitle, string? Location, string Text);
 
-/// <summary>三種語料各一袋。前端把事件與配裝排在原文上面。</summary>
+/// <summary>
+/// 兩種語料各一袋：原文與配裝。
+/// </summary>
+/// <remarks>
+/// 原本還有第三袋「事件」，拿掉了：事件卡上沒有自己的深連結，點下去也只是跳到它出自的
+/// 那一篇原文，所以那一袋跟原文那一袋指到同一個地方，只是把同一件事列兩次。
+/// 配裝不一樣——它連到 <c>/loadout</c>，是另一個頁面、另一份整理。
+/// </remarks>
 public sealed record SearchResults(
     IReadOnlyList<ArticleHit> Articles,
-    IReadOnlyList<GuideEvent> Events,
     IReadOnlyList<LoadoutItem> Loadout);
 
 /// <summary>
-/// 全站搜尋：22 篇原文、全部事件、全部配裝。
+/// 全站搜尋：22 篇原文，加上整份配裝表。
 /// </summary>
 /// <remarks>
 /// 就是一次子字串掃描——不建索引、不分詞、不算相關度。語料只有 284 KB，而且啟動時
@@ -49,28 +55,15 @@ public sealed partial class GuideSearch(GuideDataset dataset, ArticleLibrary art
         // 空字串會命中所有東西，回整包語料沒有意義。回空結果而不是 400，前端的空狀態
         // 就不必再處理一種錯誤。
         var q = query?.Trim();
-        if (string.IsNullOrEmpty(q)) return new SearchResults([], [], []);
+        if (string.IsNullOrEmpty(q)) return new SearchResults([], []);
 
         return new SearchResults(
             Articles: [.. Paragraphs.Where(p => Contains(p.Text, q) || Contains(p.Location, q))],
-            Events: [.. dataset.InOrder.Where(e => Matches(e, q))],
             Loadout: [.. dataset.Loadout.Where(i => Matches(i, q))]);
     }
 
     private static bool Contains(string? haystack, string needle) =>
         haystack is not null && haystack.Contains(needle, StringComparison.OrdinalIgnoreCase);
-
-    private static bool Matches(GuideEvent e, string q) =>
-        Contains(e.Title, q)
-        || Contains(e.Note, q)
-        || Contains(e.Warning, q)
-        || Contains(e.Region, q)
-        || Contains(e.Location, q)
-        || e.Choices.Any(c =>
-            Contains(c.Text, q)
-            || Contains(c.Note, q)
-            || c.Unlocks.Any(u => Contains(u, q))
-            || c.Locks.Any(l => Contains(l, q)));
 
     private static bool Matches(LoadoutItem item, string q) =>
         Contains(item.Id, q) || Contains(item.Trait, q) || Contains(item.Advice, q);

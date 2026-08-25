@@ -15,7 +15,7 @@ const fetchMock = vi.fn()
 
 async function render() {
   const router = createRouter({ history: createMemoryHistory(), routes })
-  await router.push('/')
+  await router.push('/articles')
   await router.isReady()
 
   const wrapper = mount(ArticleListView, {

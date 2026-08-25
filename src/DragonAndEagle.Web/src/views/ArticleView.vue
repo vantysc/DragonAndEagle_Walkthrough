@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { fetchArticle } from '@/api/articles'
 import { highlight } from '@/lib/highlight'
+import { keepInView } from '@/lib/keepInView'
 import { locationsOf, toHtml } from '@/lib/markdown'
 import { useAsync } from '@/lib/useAsync'
 import { useArticlesStore } from '@/stores/articles'
@@ -24,6 +25,9 @@ const neighbours = computed(() => store.neighbours(current.value))
 const route = useRoute()
 const prose = ref<HTMLElement | null>(null)
 
+/** 上一次的重捲還在跑的話要先收掉，換一篇就不該再管上一篇的位置。 */
+let stopScrolling = () => {}
+
 /**
  * 正文一畫出來就標記命中並捲過去。
  *
@@ -33,18 +37,23 @@ const prose = ref<HTMLElement | null>(null)
 watch(
   [html, prose],
   () => {
+    stopScrolling()
+
     const el = prose.value
     if (!el || !html.value) return
 
     const hit = highlight(el, String(route.query.q ?? ''))
 
     const target = hit ?? (route.hash ? document.querySelector(route.hash) : null)
+    if (!target) return
 
-    // jsdom 沒有 scrollIntoView，測試裡照呼叫會炸成 unhandled rejection
-    target?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
+    // 圖是延後載入的，會在捲完之後才把內容往下推——捲一次不夠，見 keepInView
+    stopScrolling = keepInView(target, el)
   },
   { flush: 'post' },
 )
+
+onUnmounted(() => stopScrolling())
 </script>
 
 <template>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { highlight } from './highlight'
+import { highlight, segment } from './highlight'
 
 function proseWith(html: string): HTMLElement {
   const root = document.createElement('div')
@@ -55,5 +55,31 @@ describe('命中標記', () => {
 
     expect(highlight(root, '沒這個字')).toBeNull()
     expect(root.querySelectorAll('mark')).toHaveLength(0)
+  })
+})
+
+describe('切成命中片段', () => {
+  it('前中後三段都切得出來', () => {
+    expect(segment('過渡期就靠大夏劍撐著', '大夏劍')).toEqual([
+      { text: '過渡期就靠', hit: false },
+      { text: '大夏劍', hit: true },
+      { text: '撐著', hit: false },
+    ])
+  })
+
+  it('整段就是命中時不會多出空片段', () => {
+    expect(segment('大夏劍', '大夏劍')).toEqual([{ text: '大夏劍', hit: true }])
+  })
+
+  it('英數不分大小寫，但回的是原本的寫法', () => {
+    expect(segment('打 BOSS 用', 'boss')).toEqual([
+      { text: '打 ', hit: false },
+      { text: 'BOSS', hit: true },
+      { text: ' 用', hit: false },
+    ])
+  })
+
+  it('沒打字就原樣一段', () => {
+    expect(segment('原封不動', '  ')).toEqual([{ text: '原封不動', hit: false }])
   })
 })

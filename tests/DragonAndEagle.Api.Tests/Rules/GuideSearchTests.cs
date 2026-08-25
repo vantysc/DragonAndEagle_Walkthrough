@@ -57,10 +57,8 @@ public class GuideSearchTests
     // 之後所有 with 出來的複本都會拿到那份空清單。
     private static GuideDataset Dataset(
         IEnumerable<GuideEvent> events,
-        IEnumerable<LoadoutItem>? loadout = null) =>
-        new([.. events], [], GuideVocabulary.Empty) { Loadout = [.. loadout ?? []] };
-
-    private static GuideDataset Dataset(params GuideEvent[] events) => Dataset(events, null);
+        IEnumerable<LoadoutItem> loadout) =>
+        new([.. events], [], GuideVocabulary.Empty) { Loadout = [.. loadout] };
 
     [Test]
     public void 命中的段落帶得出篇名與地點麵包屑()
@@ -110,23 +108,8 @@ public class GuideSearchTests
         Assert.Multiple(() =>
         {
             Assert.That(results.Articles, Is.Empty);
-            Assert.That(results.Events, Is.Empty);
             Assert.That(results.Loadout, Is.Empty);
         });
-    }
-
-    [Test]
-    public void 事件搜得到標題以外的欄位()
-    {
-        var dataset = Dataset(
-            GuideEventBuilder.An("e1").Titled("撿東西").Noting("記得帶火摺子"),
-            GuideEventBuilder.An("e2").Titled("跳過"),
-            GuideEventBuilder.An("e3").Titled("岔路").Choosing(
-                new GuideChoice { Text = "選 1", Unlocks = ["火摺子"] }));
-
-        var ids = Search(dataset).Search("火摺子").Events.Select(e => e.Id);
-
-        Assert.That(ids, Is.EquivalentTo(new[] { "e1", "e3" }));
     }
 
     [Test]
@@ -156,9 +139,20 @@ public class GuideSearchTests
     [Test]
     public void 英數不分大小寫()
     {
-        var dataset = Dataset(GuideEventBuilder.An("e1").Titled("BOSS 戰"));
+        // 原文與說明裡的 BOSS 大小寫混著寫，打小寫的人也該找得到
+        var dataset = Dataset(
+            [GuideEventBuilder.An("e1")],
+            [
+                new LoadoutItem
+                {
+                    Id = "破軍槍法",
+                    Category = LoadoutCategory.武功,
+                    FromEvent = "e1",
+                    Advice = "打 BOSS 用這個",
+                },
+            ]);
 
-        Assert.That(Search(dataset).Search("boss").Events, Has.Count.EqualTo(1));
+        Assert.That(Search(dataset).Search("boss").Loadout, Has.Count.EqualTo(1));
     }
 
     [Test]

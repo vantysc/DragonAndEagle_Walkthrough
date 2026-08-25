@@ -46,16 +46,15 @@ public class SearchEndpointTests
     }
 
     [Test]
-    public async Task 三種語料都搜得到()
+    public async Task 兩種語料都搜得到()
     {
-        // 妙手空空是神器，原文、事件、配裝三邊都有，剛好一次驗完三袋
+        // 妙手空空是神器，原文與配裝兩邊都有，剛好一次驗完兩袋
         var results = await Search("妙手空空");
 
         Assert.Multiple(() =>
         {
             Assert.That(results.Query, Is.EqualTo("妙手空空"));
             Assert.That(results.Articles, Is.Not.Empty);
-            Assert.That(results.Events, Is.Not.Empty);
             Assert.That(results.Loadout, Is.Not.Empty);
         });
     }
@@ -92,20 +91,18 @@ public class SearchEndpointTests
         {
             Assert.That(results.Query, Is.Empty);
             Assert.That(results.Articles, Is.Empty);
-            Assert.That(results.Events, Is.Empty);
             Assert.That(results.Loadout, Is.Empty);
         });
     }
 
     [Test]
-    public async Task 搜不到的字回空的三袋_不是錯誤()
+    public async Task 搜不到的字回空的兩袋_不是錯誤()
     {
         var results = await Search("這個字串全站都不會有ZZZ");
 
         Assert.Multiple(() =>
         {
             Assert.That(results.Articles, Is.Empty);
-            Assert.That(results.Events, Is.Empty);
             Assert.That(results.Loadout, Is.Empty);
         });
     }

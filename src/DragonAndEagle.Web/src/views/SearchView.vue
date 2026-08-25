@@ -41,7 +41,7 @@ const results = computed(() => data.value)
 
 const total = computed(() => {
   const r = results.value
-  return r ? r.articles.length + r.events.length + r.loadout.length : 0
+  return r ? r.articles.length + r.loadout.length : 0
 })
 
 interface ArticleGroup {
@@ -101,12 +101,16 @@ const toggle = (group: ArticleGroup) => {
   toggled.value = { ...toggled.value, [group.article]: !isOpen(group) }
 }
 
-/** 連回原文那一篇，並把查詢字帶過去讓它標出來。 */
+/** 查詢字要跟著連結走，落地的那一頁才標得出來、捲得過去。 */
+const carry = () => (asked.value ? { q: asked.value } : {})
+
 const toArticle = (article: number) => ({
   name: 'article' as const,
   params: { number: article },
-  query: asked.value ? { q: asked.value } : {},
+  query: carry(),
 })
+
+const toLoadout = computed(() => ({ name: 'loadout' as const, query: carry() }))
 </script>
 
 <template>
@@ -114,7 +118,7 @@ const toArticle = (article: number) => ({
     <header class="page-head">
       <h1>搜尋</h1>
       <p class="lede">
-        22 篇原文全文，加上結構化的事件與配裝。中文沒有詞邊界，所以是逐字比對——
+        22 篇原文全文，加上整份配裝表。中文沒有詞邊界，所以是逐字比對——
         打「鬼手」找得到「江南鬼手朱謙」，但打「朱謙」找不到只寫「鬼手」的段落。
       </p>
     </header>
@@ -132,7 +136,7 @@ const toArticle = (article: number) => ({
       </label>
     </div>
 
-    <p v-if="!asked" class="status">打幾個字看看。攻略、事件、配裝會一起搜。</p>
+    <p v-if="!asked" class="status">打幾個字看看。原文與配裝會一起搜。</p>
 
     <p v-else-if="pending" class="status">搜尋中…</p>
 
@@ -140,38 +144,20 @@ const toArticle = (article: number) => ({
 
     <template v-else-if="results">
       <p v-if="total === 0" class="status">
-        全站找不到「{{ asked }}」——22 篇原文、所有事件與配裝都掃過了。
+        全站找不到「{{ asked }}」——22 篇原文與整份配裝表都掃過了。
       </p>
 
       <template v-else>
         <p class="coverage">「{{ asked }}」命中 {{ total }} 處。</p>
 
-        <!-- 事件與配裝排在原文上面：它們是整理過的答案，原文是對照組 -->
-        <section v-if="results.events.length" class="panel">
-          <h2>事件（{{ results.events.length }}）</h2>
-
-          <ul class="hit-list">
-            <li v-for="event in results.events" :key="event.id" class="hit">
-              <p class="hit-head">
-                <RouterLink :to="toArticle(event.article)">{{ event.title }}</RouterLink>
-                <span class="tag tag-kind">{{ event.kind }}</span>
-                <span v-if="event.missable" class="tag tag-danger">錯過就沒了</span>
-                <span v-for="known in event.routes" :key="known" class="tag tag-route">
-                  {{ known }}
-                </span>
-              </p>
-              <p class="hit-where">第 {{ event.article }} 篇・{{ event.region }} {{ event.location }}</p>
-            </li>
-          </ul>
-        </section>
-
+        <!-- 配裝排在原文上面：它是整理過的答案，原文是對照組 -->
         <section v-if="results.loadout.length" class="panel">
           <h2>配裝（{{ results.loadout.length }}）</h2>
 
           <ul class="hit-list">
             <li v-for="entry in results.loadout" :key="entry.item.id" class="hit">
               <p class="hit-head">
-                <RouterLink :to="{ name: 'loadout' }">{{ entry.item.id }}</RouterLink>
+                <RouterLink :to="toLoadout">{{ entry.item.id }}</RouterLink>
                 <span class="tag">{{ entry.item.category }}</span>
                 <span v-if="entry.item.endgame" class="tag tag-good">帶到最後</span>
               </p>

@@ -133,7 +133,6 @@ app.MapGet("/api/search", (string? q, GuideSearch search) =>
     return new SearchResponse(
         Query: q?.Trim() ?? "",
         Articles: results.Articles,
-        Events: results.Events,
         Loadout: [.. results.Loadout.Select(i => loadoutById[i.Id])]);
 })
     .WithName("Search");

@@ -1,7 +1,9 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
-import { RouterLink } from 'vue-router'
+import { computed, onUnmounted, ref, watch } from 'vue'
+import { RouterLink, useRoute } from 'vue-router'
 import { fetchLoadout, fetchVocabulary, type LoadoutCategory } from '@/api/plan'
+import MarkedText from '@/components/MarkedText.vue'
+import { keepInView } from '@/lib/keepInView'
 import { useAsync } from '@/lib/useAsync'
 
 const { data: rows, error, pending } = useAsync(fetchLoadout)
@@ -9,11 +11,16 @@ const { data: vocabulary } = useAsync(fetchVocabulary)
 
 const knownRoutes = computed(() => vocabulary.value?.routes ?? [])
 
+/** 從搜尋帶過來的關鍵字。這一頁沒有自己的搜尋框，`?q=` 只是用來標出命中並捲過去。 */
+const url = useRoute()
+const asked = computed(() => String(url.query.q ?? '').trim())
+
 /** 空字串是「不分路線，全部列出來」。 */
 const route = ref('')
 
-// 使用者要的是「這週目最後該帶什麼」，所以預設就是終局那一份；過渡期的東西要自己打開
-const endgameOnly = ref(true)
+// 使用者要的是「這週目最後該帶什麼」，所以預設就是終局那一份；過渡期的東西要自己打開。
+// 但從搜尋過來時不能這樣：命中的若是過渡期的東西，落地會是一片空白，看起來像搜尋在騙人。
+const endgameOnly = ref(!asked.value)
 
 const shown = computed(() =>
   (rows.value ?? []).filter(
@@ -46,10 +53,32 @@ const emptied = computed(() => {
 
   return CATEGORIES.filter((category) => had.has(category) && !left.has(category))
 })
+
+const page = ref<HTMLElement | null>(null)
+
+let stopScrolling = () => {}
+
+// 表畫出來之後捲到第一個命中處。只看資料與關鍵字，不看篩選——不然使用者每動一次
+// 篩選就被拉回去一次。
+watch(
+  [rows, asked],
+  () => {
+    stopScrolling()
+
+    const root = page.value
+    if (!root || !asked.value) return
+
+    const hit = root.querySelector('mark.hit')
+    if (hit) stopScrolling = keepInView(hit, root)
+  },
+  { flush: 'post' },
+)
+
+onUnmounted(() => stopScrolling())
 </script>
 
 <template>
-  <section>
+  <section ref="page">
     <header class="page-head">
       <h1>配裝表</h1>
       <p class="lede">
@@ -57,6 +86,11 @@ const emptied = computed(() => {
         的進度看該先處理哪幾件，到<RouterLink :to="{ name: 'plan' }">進度追蹤</RouterLink>。
       </p>
     </header>
+
+    <p v-if="asked" class="coverage">
+      從搜尋過來的：「{{ asked }}」已經標出來了。「只看終局配置」先幫你關掉，免得命中的
+      東西剛好被篩掉。
+    </p>
 
     <div class="panel">
       <div class="field">
@@ -99,7 +133,7 @@ const emptied = computed(() => {
         <ul class="kit-list">
           <li v-for="entry in group.items" :key="entry.item.id" class="kit">
             <p class="kit-head">
-              <span class="kit-name">{{ entry.item.id }}</span>
+              <span class="kit-name"><MarkedText :text="entry.item.id" :query="asked" /></span>
               <span v-if="entry.item.endgame" class="tag tag-good">帶到最後</span>
               <span v-for="known in entry.item.routes" :key="known" class="tag tag-route">
                 {{ known }}
@@ -107,9 +141,11 @@ const emptied = computed(() => {
               <span v-for="need in entry.item.requires" :key="need" class="tag">{{ need }}</span>
             </p>
 
-            <p v-if="entry.item.trait" class="kit-trait">{{ entry.item.trait }}</p>
+            <p v-if="entry.item.trait" class="kit-trait">
+              <MarkedText :text="entry.item.trait" :query="asked" />
+            </p>
 
-            <p class="kit-advice">{{ entry.item.advice }}</p>
+            <p class="kit-advice"><MarkedText :text="entry.item.advice" :query="asked" /></p>
 
             <p class="kit-from">
               出自「{{ entry.sourceTitle }}」・

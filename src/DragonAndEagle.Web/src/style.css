@@ -194,6 +194,56 @@ main {
   color: var(--danger);
 }
 
+/* ── 首頁的四個入口 ─────────────────────────────────── */
+
+.home-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+
+  /* 窄螢幕一欄，放得下就兩欄——四張卡剛好排成方陣 */
+  @media (min-width: 640px) {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.home-card {
+  display: grid;
+  gap: 6px;
+  height: 100%;
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  text-decoration: none;
+  transition:
+    border-color 0.2s,
+    background 0.2s;
+
+  &:hover {
+    border-color: var(--accent-border);
+    background: var(--accent-bg);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+}
+
+.home-title {
+  font-size: 19px;
+  font-weight: 600;
+  color: var(--text-h);
+}
+
+.home-hint {
+  font-size: 15px;
+  line-height: 160%;
+  color: var(--text);
+}
+
 /* ── 原文目錄 ───────────────────────────────────────── */
 
 .article-list {
