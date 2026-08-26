@@ -52,7 +52,7 @@ jobs:
 
       # 短命 token，不是長期密碼——真正的機密是 GitHub 每次執行自己發的那把 OIDC token。
       # 這三個 ID 只是識別碼，放 Variables 讓記錄看得到，login 失敗時分得出是哪一個貼錯。
-      - uses: azure/login@v2
+      - uses: azure/login@v3
         with:
           client-id: ${{ vars.AZURE_CLIENT_ID }}
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
