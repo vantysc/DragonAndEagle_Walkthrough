@@ -123,18 +123,19 @@ const toLoadout = computed(() => ({ name: 'loadout' as const, query: carry() }))
       </p>
     </header>
 
-    <div class="panel">
-      <label class="field">
-        <span class="field-label">關鍵字</span>
-        <input
-          v-model="typed"
-          class="search-input"
-          type="search"
-          autofocus
-          placeholder="妙手空空、道德、鬼手…"
-        />
-      </label>
-    </div>
+    <!-- 打字就搜（debounce 250ms），「搜尋」鈕只是給按 Enter 之外的人一個著力點 -->
+    <form class="search-bar" role="search" @submit.prevent>
+      <span class="search-glyph" aria-hidden="true">⌕</span>
+      <input
+        v-model="typed"
+        class="search-input"
+        type="search"
+        autofocus
+        aria-label="關鍵字"
+        placeholder="妙手空空、道德、鬼手…"
+      />
+      <button type="submit" class="search-go">搜尋</button>
+    </form>
 
     <p v-if="!asked" class="status">打幾個字看看。原文與配裝會一起搜。</p>
 

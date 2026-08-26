@@ -2,28 +2,35 @@
 import { RouterLink } from 'vue-router'
 
 /**
- * 四個入口，各自一句話說明它幫得上什麼忙。
+ * 主視覺跟那 1,121 張攻略截圖放在同一個地方（API 的 wwwroot/img），不進 public/——
+ * 進 public/ 的話每次 build 都會再複製一份到 wwwroot，同一張圖在版控裡存兩次。
+ * 開發時 vite 已經把 /img 代理到後端，兩邊都拿得到。
  *
- * 排序照「拿到手之後會用到的先後」：第一次來的人先讀攻略，開始玩了才需要進度追蹤，
- * 配裝表是玩到後面在對的，搜尋是想起某個名詞時才用。
+ * 綁成字串而不是寫死 src=""：靜態 src 會被當成待解析的模組，測試裡直接炸。
  */
+const heroArt = '/img/hero-ink.webp'
+
 const entries = [
   {
+    no: '01',
     to: { name: 'articles' } as const,
     title: '遊戲攻略',
     hint: '知乎「極限收集攻略」全 22 篇，原文與截圖一併存檔。',
   },
   {
+    no: '02',
     to: { name: 'plan' } as const,
     title: '進度追蹤',
     hint: '填目前的進度與屬性，只列出接下來真的做得到、又不能錯過的事。',
   },
   {
+    no: '03',
     to: { name: 'loadout' } as const,
     title: '配裝表',
     hint: '這週目最後該帶的心法、招式、裝備與特性，可依路線篩。',
   },
   {
+    no: '04',
     to: { name: 'search' } as const,
     title: '網站搜尋',
     hint: '22 篇原文與整份配裝表逐字比對，找得到就直接標給你看。',
@@ -32,22 +39,61 @@ const entries = [
 </script>
 
 <template>
-  <section>
-    <header class="page-head">
-      <h1>蒼龍與白鳥・極限收集</h1>
-      <p class="lede">
-        照著這份攻略打一輪全收集要記的事太多，所以把它拆成四塊：原文擺著隨時翻，
-        待辦讓站幫你算，配裝表和搜尋負責回答「那個東西在哪」。
-      </p>
-    </header>
+  <div>
+    <section class="hero">
+      <div class="hero-inner">
+        <div>
+          <!-- 數字對著實際資料寫死：events/*.json 943 筆、loadout.json 312 件、wwwroot/img 1,121 張 -->
+          <p class="hero-eyebrow">22 篇圖文攻略・943 件事件・1,121 張截圖</p>
+          <h1 class="hero-title">蒼龍與白鳥・極限收集</h1>
+          <p class="hero-lede">
+            照著這份攻略打一輪全收集要記的事太多，所以把它拆成四塊：原文擺著隨時翻，
+            待辦讓站幫你算，配裝表和搜尋負責回答「那個東西在哪」。
+          </p>
 
-    <ul class="home-list">
-      <li v-for="entry in entries" :key="entry.title">
-        <RouterLink class="home-card" :to="entry.to">
-          <span class="home-title">{{ entry.title }}</span>
-          <span class="home-hint">{{ entry.hint }}</span>
-        </RouterLink>
-      </li>
-    </ul>
-  </section>
+          <p class="hero-cta">
+            <RouterLink class="pill-button" :to="{ name: 'plan' }">開始追進度</RouterLink>
+            <RouterLink class="pill-button pill-button-ghost" :to="{ name: 'articles' }">
+              翻原文
+            </RouterLink>
+          </p>
+        </div>
+
+        <!--
+          水墨主視覺已經先去彩、對映站上的色階並加了霧光，這裡只負責裱起來——
+          不要再另外套 filter 或 mix-blend-mode。
+        -->
+        <div class="hero-art">
+          <img :src="heroArt" alt="蒼龍與白鳥 水墨主視覺" />
+        </div>
+      </div>
+    </section>
+
+    <div class="home-body">
+      <ul class="home-list">
+        <li v-for="entry in entries" :key="entry.title">
+          <RouterLink class="home-card" :to="entry.to">
+            <span class="home-no">{{ entry.no }}</span>
+            <span class="home-title">{{ entry.title }}</span>
+            <span class="home-hint">{{ entry.hint }}</span>
+          </RouterLink>
+        </li>
+      </ul>
+
+      <dl class="home-stats">
+        <div>
+          <dt>已完成謄寫</dt>
+          <dd>22 / 22 篇</dd>
+        </div>
+        <div>
+          <dt>結構化事件</dt>
+          <dd>943 件</dd>
+        </div>
+        <div>
+          <dt>可取得物</dt>
+          <dd>312 件</dd>
+        </div>
+      </dl>
+    </div>
+  </div>
 </template>

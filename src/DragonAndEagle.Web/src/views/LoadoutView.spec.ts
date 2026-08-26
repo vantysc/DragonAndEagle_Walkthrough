@@ -80,11 +80,8 @@ describe('配裝表', () => {
 
     const wrapper = await render()
 
-    expect(wrapper.findAll('h2').map((h) => h.text())).toEqual([
-      '心法（1）',
-      '武功（1）',
-      '裝備（1）',
-    ])
+    expect(wrapper.findAll('.kit-cat-name').map((h) => h.text())).toEqual(['心法', '武功', '裝備'])
+    expect(wrapper.findAll('.count-pill').map((c) => c.text())).toEqual(['1', '1', '1'])
   })
 
   it('預設只給終局那一份——那正是使用者問的問題', async () => {

@@ -220,6 +220,9 @@ function onReset(): void {
       進度存不進瀏覽器，關掉分頁就會不見：{{ progress.saveError }}
     </p>
 
+    <!-- 桌機分兩欄：左邊是設定與道德（釘著不動），右邊是眼前該做的事 -->
+    <div class="plan-grid">
+    <div class="plan-side">
     <details class="panel" :open="setupOpen">
       <summary class="panel-title">存檔設定</summary>
 
@@ -299,6 +302,35 @@ function onReset(): void {
       <button type="button" class="danger-button" @click="onReset">重來一局</button>
     </details>
 
+    <section v-if="progress.plan" class="panel">
+      <h2>道德</h2>
+
+      <p v-if="progress.plan.morality.next" :class="moralityClass(progress.plan.morality.next)">
+        下一個檢查點：{{ progress.plan.morality.next.advice }}
+      </p>
+      <p v-else class="hint">道德時間軸已經走完了。</p>
+
+      <details>
+        <summary>整條時間軸（{{ progress.plan.morality.checkpoints.length }} 個檢查點）</summary>
+        <ol class="timeline">
+          <li
+            v-for="status in progress.plan.morality.checkpoints"
+            :key="status.checkpoint.id"
+            :class="moralityClass(status)"
+          >
+            <p class="timeline-head">
+              <strong>{{ status.checkpoint.label }}</strong>
+              <span class="tag">{{ status.checkpoint.target }}</span>
+            </p>
+            <p>{{ status.advice }}</p>
+            <p v-if="status.checkpoint.reason" class="hint">{{ status.checkpoint.reason }}</p>
+          </li>
+        </ol>
+      </details>
+    </section>
+    </div>
+
+    <div class="plan-main">
     <p v-if="progress.error" class="status status-error">算不出計畫：{{ progress.error }}</p>
 
     <p v-else-if="!progress.plan" class="status">讀取中…</p>
@@ -316,6 +348,15 @@ function onReset(): void {
         <div>
           <dt>道德</dt>
           <dd>{{ progress.plan.morality.currentMorality ?? '未填' }}</dd>
+        </div>
+        <div>
+          <dt>下一個檢查點</dt>
+          <dd class="score-line">
+            {{ progress.plan.morality.next?.checkpoint.target ?? '走完了' }}
+            <template v-if="progress.plan.morality.next">
+              ・{{ progress.plan.morality.next.checkpoint.label }}
+            </template>
+          </dd>
         </div>
       </dl>
 
@@ -346,33 +387,6 @@ function onReset(): void {
             @toggle="progress.toggleCompleted(event)"
           />
         </template>
-      </section>
-
-      <section class="panel">
-        <h2>道德</h2>
-
-        <p v-if="progress.plan.morality.next" :class="moralityClass(progress.plan.morality.next)">
-          下一個檢查點：{{ progress.plan.morality.next.advice }}
-        </p>
-        <p v-else class="hint">道德時間軸已經走完了。</p>
-
-        <details>
-          <summary>整條時間軸（{{ progress.plan.morality.checkpoints.length }} 個檢查點）</summary>
-          <ol class="timeline">
-            <li
-              v-for="status in progress.plan.morality.checkpoints"
-              :key="status.checkpoint.id"
-              :class="moralityClass(status)"
-            >
-              <p class="timeline-head">
-                <strong>{{ status.checkpoint.label }}</strong>
-                <span class="tag">{{ status.checkpoint.target }}</span>
-              </p>
-              <p>{{ status.advice }}</p>
-              <p v-if="status.checkpoint.reason" class="hint">{{ status.checkpoint.reason }}</p>
-            </li>
-          </ol>
-        </details>
       </section>
 
       <section v-if="loadout.length" class="panel kit-panel">
@@ -571,5 +585,8 @@ function onReset(): void {
         </div>
       </details>
     </template>
+    </div>
+    <!-- /.plan-main /.plan-grid：兩欄的內容照原本的縮排擺著，只在外面包一層 -->
+    </div>
   </section>
 </template>

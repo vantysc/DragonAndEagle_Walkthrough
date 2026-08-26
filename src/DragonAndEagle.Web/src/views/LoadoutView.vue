@@ -128,7 +128,10 @@ onUnmounted(() => stopScrolling())
       </p>
 
       <section v-for="group in groups" :key="group.category" class="panel">
-        <h2>{{ group.category }}（{{ group.items.length }}）</h2>
+        <h2 class="kit-cat">
+          <span class="kit-cat-name">{{ group.category }}</span>
+          <span class="count-pill">{{ group.items.length }}</span>
+        </h2>
 
         <ul class="kit-list">
           <li v-for="entry in group.items" :key="entry.item.id" class="kit">

@@ -77,17 +77,28 @@ onUnmounted(() => stopScrolling())
         </p>
       </header>
 
-      <nav v-if="locations.length" class="toc" aria-label="地點">
-        <a v-for="location in locations" :key="location.id" :href="`#${location.id}`">
-          {{ location.text }}
-        </a>
-      </nav>
+      <div class="article-grid">
+        <!-- 桌機把地點釘在左邊跟著正文走；窄螢幕改用下面那排膠囊 -->
+        <nav v-if="locations.length" class="side-toc" aria-label="地點">
+          <a v-for="location in locations" :key="location.id" :href="`#${location.id}`">
+            {{ location.text }}
+          </a>
+        </nav>
 
-      <!--
-        原文是自己抓下來存檔的純 markdown，裡面一個 HTML 標記都沒有（API 那邊有測試守著），
-        所以這裡直接 v-html，不再多掛一層淨化。哪天原文來源換了，那個測試會先紅。
-      -->
-      <div ref="prose" class="prose" v-html="html" />
+        <div>
+          <nav v-if="locations.length" class="toc" aria-label="地點">
+            <a v-for="location in locations" :key="location.id" :href="`#${location.id}`">
+              {{ location.text }}
+            </a>
+          </nav>
+
+          <!--
+            原文是自己抓下來存檔的純 markdown，裡面一個 HTML 標記都沒有（API 那邊有測試守著），
+            所以這裡直接 v-html，不再多掛一層淨化。哪天原文來源換了，那個測試會先紅。
+          -->
+          <div ref="prose" class="prose" v-html="html" />
+        </div>
+      </div>
     </template>
 
     <nav class="pager">
