@@ -109,6 +109,26 @@ body {
 }
 
 /*
+  配裝表那一頁的紙偏暖：底色整片換成 #F7F4EF 那一階，赭石那團挪到左上帶頭，
+  其餘三團退到 .16。強度還在 .16–.24 之內，只是換了順序。
+
+  為什麼是 body:has() 而不是把 class 掛到 body：App.vue 只管得到 header／main／
+  tab-bar 三個節點，動 body 得去碰 router 或 main.ts，那是這輪講好不動的地方。
+
+  background 是簡寫，會把 attachment 重設回 scroll，所以這裡要再寫一次 fixed——
+  上面 body 那條的 longhand 特異性比這條低，蓋不回來。
+*/
+body:has(.page-loadout) {
+  background:
+    radial-gradient(78% 55% at 6% -4%, rgba(169, 116, 75, 0.2), transparent 62%),
+    radial-gradient(62% 48% at 100% 6%, rgba(63, 140, 147, 0.16), transparent 64%),
+    radial-gradient(58% 46% at 92% 96%, rgba(122, 110, 156, 0.16), transparent 62%),
+    radial-gradient(64% 42% at -6% 100%, rgba(94, 138, 114, 0.16), transparent 64%),
+    linear-gradient(180deg, #f7f4ef, #f4eee4 52%, #f6f2ea);
+  background-attachment: fixed;
+}
+
+/*
   一頁一墨。class 由 App.vue 依 route.name 掛在頁首、主內容與底部導覽上。
   --accent 那三支跟著一起換，所有既有規則（連結、active nav、膠囊、圖框）就自動改色，
   不必一條一條改成 --page-ink。
