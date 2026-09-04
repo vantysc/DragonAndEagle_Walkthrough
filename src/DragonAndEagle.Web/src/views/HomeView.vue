@@ -8,7 +8,7 @@ import { RouterLink } from 'vue-router'
  *
  * 綁成字串而不是寫死 src=""：靜態 src 會被當成待解析的模組，測試裡直接炸。
  */
-const heroArt = '/img/hero-ink.webp'
+const heroArt = '/img/hero-v2.webp'
 
 const entries = [
   {
@@ -60,7 +60,7 @@ const entries = [
         </div>
 
         <!--
-          水墨主視覺已經先去彩、對映站上的色階並加了霧光，這裡只負責裱起來——
+          彩色水墨主視覺已經先分過色（冷墨→青碧→苔→赭→霧白），這裡只負責裱起來——
           不要再另外套 filter 或 mix-blend-mode。
         -->
         <div class="hero-art">

@@ -285,8 +285,11 @@ function onReset(): void {
         <div class="stats">
           <label v-for="stat in progress.statFields" :key="stat">
             <span>{{ stat }}</span>
+            <!-- size="1" 把輸入框的固有寬度壓到最小；沒有它，CSS 的 min-width:0 只是
+                 允許它被壓縮，兩欄仍會用 min-content 把 320px 的側欄撐爆 -->
             <input
               type="number"
+              size="1"
               :value="statValue(stat)"
               placeholder="未填"
               @input="onStatInput(stat, ($event.target as HTMLInputElement).value)"
@@ -347,7 +350,8 @@ function onReset(): void {
         </div>
         <div>
           <dt>道德</dt>
-          <dd>{{ progress.plan.morality.currentMorality ?? '未填' }}</dd>
+          <!-- 四格裡只有這一格是會被檢查點卡住的數字，用霞光的金色挑出來 -->
+          <dd class="score-morality">{{ progress.plan.morality.currentMorality ?? '未填' }}</dd>
         </div>
         <div>
           <dt>下一個檢查點</dt>

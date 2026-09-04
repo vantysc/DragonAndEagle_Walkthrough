@@ -7,6 +7,30 @@ const route = useRoute()
 /** 首頁的頁首坐在水墨 hero 上面，跟它同一塊深墨；其他頁是淺色的紙。 */
 const onHome = computed(() => route.name === 'home')
 
+/**
+ * 一頁一墨：每個分頁借一支墨當自己的顏色，class 掛上去之後整棵子樹的 --page-ink
+ * 與 --accent 就跟著換（規則在 style.css 的 .page-* ）。
+ *
+ * 要綁三個地方——頁首、主內容、底部導覽。template 是四個並列的根節點、沒有共同的
+ * wrapper，只綁在 <main> 上的話頁首那條 2px 墨線取不到值（它是 main 的前一個兄弟，
+ * 自訂屬性只往下繼承）。為了一個變數包一層 div 不值得，綁三次比較誠實。
+ */
+const pageInk = computed(() => {
+  switch (route.name) {
+    case 'articles':
+    case 'article':
+      return 'page-guide'
+    case 'plan':
+      return 'page-plan'
+    case 'loadout':
+      return 'page-loadout'
+    case 'search':
+      return 'page-search'
+    default:
+      return ''
+  }
+})
+
 const drawerOpen = ref(false)
 
 // 換頁就把抽屜收起來，不然點完連結它還開著蓋住新的一頁
@@ -14,7 +38,7 @@ watch(() => route.fullPath, () => (drawerOpen.value = false))
 </script>
 
 <template>
-  <header class="site-head" :class="{ 'site-head-ink': onHome }">
+  <header class="site-head" :class="[pageInk, { 'site-head-ink': onHome }]">
     <nav class="brand">
       <RouterLink class="brand-name" :to="{ name: 'home' }">
         蒼龍與白鳥<span class="brand-sub">極限收集</span>
@@ -47,7 +71,7 @@ watch(() => route.fullPath, () => (drawerOpen.value = false))
     </nav>
   </header>
 
-  <main>
+  <main :class="pageInk">
     <RouterView />
   </main>
 
@@ -56,7 +80,7 @@ watch(() => route.fullPath, () => (drawerOpen.value = false))
   </footer>
 
   <!-- 手機上一隻手構得到的地方：五格常用去處 -->
-  <nav class="tab-bar" aria-label="主要導覽">
+  <nav class="tab-bar" :class="pageInk" aria-label="主要導覽">
     <!-- 「/」是所有網址的前綴，不特別處理的話這一格會永遠亮著 -->
     <RouterLink class="tab-home" :to="{ name: 'home' }">
       <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -64,27 +88,27 @@ watch(() => route.fullPath, () => (drawerOpen.value = false))
       </svg>
       首頁
     </RouterLink>
-    <RouterLink :to="{ name: 'articles' }">
+    <RouterLink class="tab-guide" :to="{ name: 'articles' }">
       <svg viewBox="0 0 24 24" aria-hidden="true">
         <path d="M5 4h9a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z" />
         <path d="M9 8h5M9 12h5" />
       </svg>
       攻略
     </RouterLink>
-    <RouterLink :to="{ name: 'plan' }">
+    <RouterLink class="tab-plan" :to="{ name: 'plan' }">
       <svg viewBox="0 0 24 24" aria-hidden="true">
         <path d="M5 5h14v14H5z" />
         <path d="m9 12 2 2 4-4" />
       </svg>
       進度
     </RouterLink>
-    <RouterLink :to="{ name: 'loadout' }">
+    <RouterLink class="tab-loadout" :to="{ name: 'loadout' }">
       <svg viewBox="0 0 24 24" aria-hidden="true">
         <path d="M12 4l7 3v5c0 4-3 6.5-7 8-4-1.5-7-4-7-8V7z" />
       </svg>
       配裝
     </RouterLink>
-    <RouterLink :to="{ name: 'search' }">
+    <RouterLink class="tab-search" :to="{ name: 'search' }">
       <svg viewBox="0 0 24 24" aria-hidden="true">
         <circle cx="11" cy="11" r="6" />
         <path d="m16 16 4 4" />
