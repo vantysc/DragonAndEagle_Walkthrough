@@ -552,11 +552,12 @@ main:has(.hero) {
     linear-gradient(165deg, #16252f, #233f4f 42%, #2d4859 72%, #325a62);
 }
 
+/* 文字欄比圖欄寬一點：等寬兩欄會把左邊的標語壓到每行斷得很碎 */
 .hero-inner {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 1.05fr 0.95fr;
   align-items: center;
-  gap: 48px;
+  gap: 40px;
   max-width: 1100px;
   margin: 0 auto;
   padding: 72px 24px 80px;
@@ -581,7 +582,7 @@ main:has(.hero) {
 
 .hero-title {
   margin: 14px 0 0;
-  font-size: 44px;
+  font-size: 52px;
   color: #f0f9fb;
 
   @media (max-width: 1023px) {
@@ -714,8 +715,9 @@ main:has(.hero) {
     transform 0.2s,
     box-shadow 0.2s;
 
+  /* hover 的邊色由各卡自己的墨決定（見下面四條）——首頁沒有 .page-*，
+     這裡若寫 var(--accent) 四張卡 hover 會一起變青碧，等於白分色 */
   &:hover {
-    border-color: var(--accent);
     transform: translateY(-2px);
     background: linear-gradient(180deg, rgba(255, 255, 255, 0.94), rgba(255, 255, 255, 0.76));
     box-shadow:
@@ -747,6 +749,96 @@ main:has(.hero) {
   color: var(--text);
 }
 
+/*
+ * 四張入口卡各給自己的墨：底、邊、序號、標題、說明字五樣一起換——
+ * 只換邊框顏色的話，卡片主體還是同一張半透明白卡，分色看不出來。
+ */
+.home-card.card-celadon {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.9), rgba(226, 240, 240, 0.6));
+  border-color: rgba(63, 140, 147, 0.32);
+
+  .home-no {
+    color: #2e6b71;
+  }
+
+  .home-title {
+    color: #1f3d45;
+  }
+
+  .home-hint {
+    color: #4e7078;
+  }
+
+  &:hover {
+    border-color: var(--celadon);
+  }
+}
+
+/* 進度追蹤是主要去處，底色再實一階、陰影再重一階，讓它在四張裡站出來 */
+.home-card.card-slate {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.9), rgba(228, 238, 246, 0.62));
+  border-color: rgba(99, 135, 166, 0.4);
+  box-shadow: rgba(45, 72, 89, 0.11) 0 14px 34px;
+
+  .home-no {
+    color: #4e7391;
+  }
+
+  .home-title {
+    color: #2d4859;
+  }
+
+  .home-hint {
+    color: #4f6e80;
+  }
+
+  &:hover {
+    border-color: var(--slate);
+  }
+}
+
+.home-card.card-ochre {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.9), rgba(246, 235, 223, 0.62));
+  border-color: rgba(169, 116, 75, 0.32);
+
+  .home-no {
+    color: #8a5c39;
+  }
+
+  .home-title {
+    color: #4a3324;
+  }
+
+  .home-hint {
+    color: #6e5a48;
+  }
+
+  &:hover {
+    border-color: var(--ochre);
+  }
+}
+
+.home-card.card-wisteria {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.9), rgba(237, 235, 245, 0.62));
+  border-color: rgba(122, 110, 156, 0.3);
+
+  .home-no {
+    color: #5f5583;
+  }
+
+  .home-title {
+    color: #3a3352;
+  }
+
+  .home-hint {
+    color: #5d5675;
+  }
+
+  &:hover {
+    border-color: var(--wisteria);
+  }
+}
+
 .home-stats {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -759,23 +851,71 @@ main:has(.hero) {
   -webkit-backdrop-filter: blur(7px);
   backdrop-filter: blur(7px);
   box-shadow: var(--shadow);
-  text-align: center;
+  text-align: left;
 
   @media (max-width: 639px) {
     grid-template-columns: 1fr;
     gap: 20px;
   }
 
+  > div + div {
+    padding-left: 28px;
+  }
+
+  > div:not(:last-child) {
+    border-right: 1px solid rgba(155, 181, 191, 0.34);
+  }
+
   dt {
-    font-size: 13px;
+    font-size: 12.5px;
+    letter-spacing: 0.14em;
     color: var(--muted);
   }
 
   dd {
     margin: 4px 0 0;
     font-family: var(--heading);
-    font-size: 28px;
+    font-size: 26px;
     color: var(--text-h);
+  }
+
+  /* 三格各給一支墨，順序跟入口卡對齊（青碧／赭石／藤紫） */
+  > div:nth-child(1) dt {
+    color: #2e6b71;
+  }
+
+  > div:nth-child(1) dd {
+    color: #1f3d45;
+  }
+
+  > div:nth-child(2) dt {
+    color: #8a5c39;
+  }
+
+  > div:nth-child(2) dd {
+    color: #4a3324;
+  }
+
+  > div:nth-child(3) dt {
+    color: #5f5583;
+  }
+
+  > div:nth-child(3) dd {
+    color: #3a3352;
+  }
+
+  @media (max-width: 639px) {
+    /* 單欄時分隔線改成水平的，不然三條垂直線會孤零零掛在左邊 */
+    > div + div {
+      padding-left: 0;
+      padding-top: 16px;
+    }
+
+    > div:not(:last-child) {
+      border-right: 0;
+      border-bottom: 1px solid rgba(155, 181, 191, 0.34);
+      padding-bottom: 16px;
+    }
   }
 }
 
@@ -871,6 +1011,18 @@ main:has(.hero) {
   a:hover {
     border-left-color: var(--accent);
     color: var(--text-h);
+  }
+
+  /* 跳過去的那一段標出來——只吃 route.hash，不做 scroll-spy */
+  a.is-current {
+    background: linear-gradient(
+      90deg,
+      color-mix(in oklch, var(--page-ink-bg), transparent 5%),
+      transparent
+    );
+    border-left-color: var(--page-ink);
+    color: var(--text-h);
+    border-radius: 0 8px 8px 0;
   }
 
   @media (max-width: 1023px) {

@@ -80,7 +80,13 @@ onUnmounted(() => stopScrolling())
       <div class="article-grid">
         <!-- 桌機把地點釘在左邊跟著正文走；窄螢幕改用下面那排膠囊 -->
         <nav v-if="locations.length" class="side-toc" aria-label="地點">
-          <a v-for="location in locations" :key="location.id" :href="`#${location.id}`">
+          <!-- 標的是「跳到哪」而不是「捲到哪」，所以看 route.hash 就夠，不引 scroll-spy -->
+          <a
+            v-for="location in locations"
+            :key="location.id"
+            :href="`#${location.id}`"
+            :class="{ 'is-current': route.hash === `#${location.id}` }"
+          >
             {{ location.text }}
           </a>
         </nav>

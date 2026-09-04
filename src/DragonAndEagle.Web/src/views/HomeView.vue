@@ -10,28 +10,36 @@ import { RouterLink } from 'vue-router'
  */
 const heroArt = '/img/hero-v2.webp'
 
+/**
+ * ink 是各張卡自己的墨色，對到該卡連過去那一頁的頁面墨——四張卡吃同一個
+ * var(--card) 的話，首頁就是四張一模一樣的半透明白卡，整片是平的。
+ */
 const entries = [
   {
     no: '01',
     to: { name: 'articles' } as const,
+    ink: 'card-celadon',
     title: '遊戲攻略',
     hint: '知乎「極限收集攻略」全 22 篇，原文與截圖一併存檔。',
   },
   {
     no: '02',
     to: { name: 'plan' } as const,
+    ink: 'card-slate',
     title: '進度追蹤',
     hint: '填目前的進度與屬性，只列出接下來真的做得到、又不能錯過的事。',
   },
   {
     no: '03',
     to: { name: 'loadout' } as const,
+    ink: 'card-ochre',
     title: '配裝表',
     hint: '這週目最後該帶的心法、招式、裝備與特性，可依路線篩。',
   },
   {
     no: '04',
     to: { name: 'search' } as const,
+    ink: 'card-wisteria',
     title: '網站搜尋',
     hint: '22 篇原文與整份配裝表逐字比對，找得到就直接標給你看。',
   },
@@ -45,7 +53,8 @@ const entries = [
         <div>
           <!-- 數字對著實際資料寫死：events/*.json 943 筆、loadout.json 312 件、wwwroot/img 1,121 張 -->
           <p class="hero-eyebrow">22 篇圖文攻略・943 件事件・1,121 張截圖</p>
-          <h1 class="hero-title">蒼龍與白鳥・極限收集</h1>
+          <!-- 站名在頁首已經有了，這裡放標語，不要再寫一次站名 -->
+          <h1 class="hero-title">一輪全收集<br />該記的事，這裡幫你記</h1>
           <p class="hero-lede">
             照著這份攻略打一輪全收集要記的事太多，所以把它拆成四塊：原文擺著隨時翻，
             待辦讓站幫你算，配裝表和搜尋負責回答「那個東西在哪」。
@@ -72,7 +81,7 @@ const entries = [
     <div class="home-body">
       <ul class="home-list">
         <li v-for="entry in entries" :key="entry.title">
-          <RouterLink class="home-card" :to="entry.to">
+          <RouterLink class="home-card" :class="entry.ink" :to="entry.to">
             <span class="home-no">{{ entry.no }}</span>
             <span class="home-title">{{ entry.title }}</span>
             <span class="home-hint">{{ entry.hint }}</span>
