@@ -58,12 +58,29 @@ jobs:
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
 
+      # clean: true——OneDeploy 預設是把包疊上去，同名覆蓋、異名保留，所以 git rm 掉的東西
+      # 會永遠留在正式站（hero-ink.webp 與 28 次部署累積的舊 bundle 都還連得到 200）。
+      #
+      # 代價是它先清空 /home/site/wwwroot 再解壓那 86 MB（其中 84 MB 是 1,118 張截圖），
+      # 這中間站是空的，而 F1 沒有部署插槽可以 swap、也沒有可回退的舊插槽。解壓中途失敗
+      # 就會停在空站。可以這樣做的前提是那 1,118 張圖都在版控裡（只有 assets/ 與
+      # index.html 被 ignore，而那兩個是上面「建前端」現做的），所以包裡是完整的。
       - uses: azure/webapps-deploy@v3
         with:
           app-name: ${{ env.AZURE_WEBAPP_NAME }}
           package: publish
+          clean: true
 
       # F1 沒有 Always On，部署後這一次冷啟動要幾十秒，所以重試。這步紅了就代表站根本
       # 沒起來，不必等人手動去點——失敗原因去 Web App 的「記錄資料流」看。
       - name: 冒煙測試
         run: curl --fail --show-error --retry 10 --retry-all-errors --retry-delay 15 "$SITE_URL/api/vocabulary"
+
+      # 上面那關只證明 API 活著。clean: true 的失敗模式正好是「API 活著、靜態檔沒了」——
+      # 清空之後解壓沒跑完的話，上面照樣綠，站卻是空的。所以另外確認首頁、主視覺與一張
+      # 截圖都還在。這時候 app 已經被上一關暖過了，不必再等冷啟動。
+      - name: 靜態檔冒煙測試
+        run: |
+          curl --fail --show-error --silent --output /dev/null --retry 3 --retry-all-errors --retry-delay 5 "$SITE_URL/"
+          curl --fail --show-error --silent --output /dev/null --retry 3 --retry-all-errors --retry-delay 5 "$SITE_URL/img/hero-v2.webp"
+          curl --fail --show-error --silent --output /dev/null --retry 3 --retry-all-errors --retry-delay 5 "$SITE_URL/img/00/001.jpg"
