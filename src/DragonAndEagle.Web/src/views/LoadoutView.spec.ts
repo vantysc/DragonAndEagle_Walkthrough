@@ -109,10 +109,7 @@ describe('配裝表', () => {
     const wrapper = await render()
     expect(listed(wrapper)).toEqual(['羽衣寶典', '細斟北斗劍法'])
 
-    const jianghu = wrapper
-      .findAll('input[type="radio"]')
-      .find((r) => r.attributes('value') === '江湖線')!
-    await jianghu.setValue()
+    await wrapper.get<HTMLSelectElement>('#route-filter').setValue('江湖線')
 
     expect(listed(wrapper)).toEqual(['細斟北斗劍法'])
   })

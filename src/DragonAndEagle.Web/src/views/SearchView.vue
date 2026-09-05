@@ -155,15 +155,16 @@ const toLoadout = computed(() => ({ name: 'loadout' as const, query: carry() }))
         <section v-if="results.loadout.length" class="panel">
           <h2>配裝（{{ results.loadout.length }}）</h2>
 
+          <!-- 命中的是配裝表裡的東西，就長成配裝表裡那張暖卡：同一件東西不要有兩種樣子 -->
           <ul class="hit-list">
-            <li v-for="entry in results.loadout" :key="entry.item.id" class="hit">
-              <p class="hit-head">
-                <RouterLink :to="toLoadout">{{ entry.item.id }}</RouterLink>
-                <span class="tag">{{ entry.item.category }}</span>
+            <li v-for="entry in results.loadout" :key="entry.item.id" class="hit hit-kit">
+              <p class="kit-head">
+                <RouterLink class="kit-name" :to="toLoadout">{{ entry.item.id }}</RouterLink>
+                <span class="tag tag-req">{{ entry.item.category }}</span>
                 <span v-if="entry.item.endgame" class="tag tag-good">帶到最後</span>
               </p>
-              <p v-if="entry.item.trait" class="hit-where">{{ entry.item.trait }}</p>
-              <p class="hit-text">{{ entry.item.advice }}</p>
+              <p v-if="entry.item.trait" class="kit-trait">{{ entry.item.trait }}</p>
+              <p class="kit-advice">{{ entry.item.advice }}</p>
             </li>
           </ul>
         </section>

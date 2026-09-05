@@ -940,6 +940,8 @@ main:has(.hero) {
   h2 {
     margin: 0;
     font-size: 22px;
+    /* body 是 17px/2，繼承下來這行會高出 11px，把標題列跟卡片之間撐開 */
+    line-height: 1.5;
     letter-spacing: 0.1em;
     color: #2d4859;
   }
@@ -1018,6 +1020,11 @@ main:has(.hero) {
 
 .home-no {
   font-size: 11px;
+  /*
+   * 序號與標題都要自己寫 line-height：參照檔的 body 沒設，等於 normal（等寬字 ~1.2、
+   * 明體 ~1.5），我們的 body 是 17px/2 會一路繼承下來——單這兩行就讓卡片高了 20px。
+   */
+  line-height: 1.2;
   /* .article-no/.home-no/.eyebrow 那條共用規則給的是 .2em，這裡窄一階 */
   letter-spacing: 0.18em;
 
@@ -1030,6 +1037,7 @@ main:has(.hero) {
   font-family: var(--heading);
   font-size: 21px;
   font-weight: 600;
+  line-height: 1.5;
   letter-spacing: 0.08em;
   color: var(--text-h);
 
@@ -1543,14 +1551,12 @@ main:has(.hero) {
   }
 }
 
+/*
+ * 這一欄跟著頁面捲，不釘住。釘著的話「存檔設定」會一路跟到右欄第 30 件事件旁邊——
+ * 那是一張填完就不再看的表，卻是整頁唯一不動的東西，看起來像卡住了。參照檔 2b 也沒有 sticky。
+ */
 .plan-side {
-  position: sticky;
-  top: calc(var(--head-h) + 20px);
   min-width: 0;
-
-  @media (max-width: 1023px) {
-    position: static;
-  }
 
   /* 手機上存檔設定收成一行，排在總覽之前——先確認「這是誰的存檔」再看數字 */
   @media (max-width: 639px) {
@@ -1771,16 +1777,31 @@ select {
   參照檔的進度追蹤是青碧霧底、配裝表是暖白底，不是同一顆膠囊換個墨色而已。
   透明邊框先佔位，選中時只換顏色，膠囊不會跳動。
 */
+/*
+ * 只有 /plan 在用——那裡的路線與分歧都是複選，一排膠囊看得到全部的選項。
+ * 配裝表的路線是單選，已經換成下拉選單，所以這裡不再分頁配色。
+ */
 .choice-chip {
   position: relative;
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  /* 參照檔的膠囊是 <span>，沒有觸控目標與鍵盤焦點的問題；我們是 <label>，36px 是下限 */
-  min-height: 36px;
-  border: 1px solid transparent;
+  margin: 0 7px 7px 0;
+  padding: 6px 13px;
+  /* 參照檔的 body 沒設 line-height，我們是 17px/2——不寫死的話 13px 的字會佔掉 26px */
+  line-height: 1.5;
+  /* 膠囊是卡中卡，用單一值就好——巢狀的 blur 疊起來會糊掉底下的煙靄 */
+  background: rgba(226, 240, 240, 0.7);
+  border: 1px solid rgba(63, 140, 147, 0.32);
   border-radius: 999px;
+  font-size: 13px;
+  color: var(--celadon-ink);
   cursor: pointer;
+
+  /* 參照檔的膠囊是 <span>，沒有觸控目標的問題；我們是可點的 <label>，手指來的時候補回 36px */
+  @media (pointer: coarse) {
+    min-height: 36px;
+  }
 
   /* input 還在（要能對焦、能被測試設值），只是不畫出來——膠囊自己就是狀態 */
   input {
@@ -1791,42 +1812,16 @@ select {
     margin: 0;
   }
 
-  &:has(input:focus-visible) {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
-  }
-}
-
-.page-plan .choice-chip {
-  margin: 0 7px 7px 0;
-  padding: 6px 13px;
-  /* 膠囊是卡中卡，用單一值就好——巢狀的 blur 疊起來會糊掉底下的煙靄 */
-  background: rgba(226, 240, 240, 0.7);
-  border-color: rgba(63, 140, 147, 0.32);
-  font-size: 13px;
-  color: var(--celadon-ink);
-
   &:has(input:checked) {
     background: linear-gradient(135deg, #2d4859, #33606a);
     border-color: #2d4859;
     box-shadow: 0 4px 12px rgba(45, 72, 89, 0.24);
     color: #eaf4f5;
   }
-}
 
-.page-loadout .choice-chip {
-  margin: 0 8px 8px 0;
-  padding: 7px 15px;
-  background: rgba(255, 255, 255, 0.72);
-  border-color: rgba(169, 116, 75, 0.3);
-  font-size: 13.5px;
-  color: #6e5a48;
-
-  &:has(input:checked) {
-    background: linear-gradient(135deg, #8a5c39, #a9744b);
-    border-color: #8a5c39;
-    box-shadow: 0 4px 12px rgba(90, 66, 44, 0.24);
-    color: #fbf6ef;
+  &:has(input:focus-visible) {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
   }
 }
 
@@ -2139,6 +2134,12 @@ h2.kit-cat {
 main.page-loadout {
   --text: #5f5145;
   --text-h: #3e2e22;
+  /*
+   * 光換變數不夠。body 那條 color: var(--text) 是在 body 上就解析完的，往下傳的是
+   * 算好的顏色而不是變數本身——沒自己寫 color 的 .lede／.kit-advice 收到的還是冷值。
+   * 在這裡重寫一次，變數才會在這一層重新解析。
+   */
+  color: var(--text);
 
   .panel {
     padding: 24px 26px;
@@ -2152,6 +2153,37 @@ main.page-loadout {
     border-color: rgba(169, 116, 75, 0.3);
     background: linear-gradient(180deg, rgba(255, 255, 255, 0.9), rgba(246, 238, 228, 0.66));
     box-shadow: 0 12px 30px rgba(90, 66, 44, 0.07);
+
+    /* 這裡的版心是 1000px，select 那條 width:100% 是給 320px 側欄寫的，會拉成一整條 */
+    select {
+      max-width: 260px;
+    }
+
+    /* 底下就接「只看終局配置」，它自己帶 16px，這裡再留 16px 會變成兩倍 */
+    .field {
+      margin-bottom: 0;
+    }
+  }
+}
+
+/*
+ * 「只看終局配置」是一個開關，不是一顆可以挑的膠囊——照參照檔 2c 用原生 checkbox，
+ * 讓它跟上面的路線下拉一樣，一眼看得出是「單一設定」而不是多選清單裡的一項。
+ */
+.check-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+  font-size: 13.5px;
+  color: var(--label-ink);
+  cursor: pointer;
+
+  input {
+    width: 16px;
+    height: 16px;
+    margin: 0;
+    accent-color: var(--page-ink);
   }
 }
 
@@ -2516,6 +2548,35 @@ main.page-search .page-head {
   border: 1px solid rgba(155, 181, 191, 0.4);
   border-radius: 12px;
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.92), rgba(253, 251, 247, 0.78));
+}
+
+/*
+ * 配裝的命中換成參照檔 2e 那張赭石暖卡——原文的命中是冷底，配裝的是暖底，
+ * 一眼就分得出「這是整理過的答案」和「這是原文裡提到的地方」。
+ * 兩個字色變數在這裡就地換掉，.kit-name／.kit-advice 才不用各寫一次顏色。
+ */
+.hit-kit {
+  --text: #5f5145;
+  --text-h: #3e2e22;
+  /* 同 main.page-loadout：要在這一層重寫 color，變數才會重新解析並往下傳 */
+  color: var(--text);
+  border-color: rgba(169, 116, 75, 0.22);
+  background: linear-gradient(135deg, rgba(250, 245, 238, 0.86), rgba(255, 255, 255, 0.6));
+
+  .kit-name {
+    font-size: 17px;
+    /* 整張卡都連到配裝表同一處，底線畫在名字上會像只有名字可以點 */
+    text-decoration: none;
+
+    &:hover {
+      text-decoration: underline;
+    }
+  }
+
+  .kit-trait {
+    margin-top: 6px;
+    font-size: 13.5px;
+  }
 }
 
 .hit-head {

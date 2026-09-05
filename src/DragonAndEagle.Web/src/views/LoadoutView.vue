@@ -93,20 +93,17 @@ onUnmounted(() => stopScrolling())
     </p>
 
     <div class="panel panel-filter">
+      <!-- 一次只走得了一條線，所以是下拉選單而不是一排膠囊——膠囊看起來像可以複選 -->
       <div class="field">
-        <span class="field-label">路線</span>
-        <label class="choice-chip">
-          <input v-model="route" type="radio" value="" />
-          不分路線
-        </label>
-        <label v-for="known in knownRoutes" :key="known" class="choice-chip">
-          <input v-model="route" type="radio" :value="known" />
-          {{ known }}
-        </label>
+        <label for="route-filter">路線</label>
+        <select id="route-filter" v-model="route">
+          <option value="">不分路線</option>
+          <option v-for="known in knownRoutes" :key="known" :value="known">{{ known }}</option>
+        </select>
         <p class="hint">選了之後只留通用的，加上那條線專屬的。</p>
       </div>
 
-      <label class="choice-chip">
+      <label class="check-line">
         <input v-model="endgameOnly" type="checkbox" />
         只看終局配置
       </label>
