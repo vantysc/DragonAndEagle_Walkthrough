@@ -61,9 +61,9 @@ const entries = [
           </p>
 
           <p class="hero-cta">
-            <RouterLink class="pill-button" :to="{ name: 'plan' }">開始追進度</RouterLink>
+            <RouterLink class="pill-button" :to="{ name: 'plan' }">開始追蹤進度</RouterLink>
             <RouterLink class="pill-button pill-button-ghost" :to="{ name: 'articles' }">
-              翻原文
+              翻原文 →
             </RouterLink>
           </p>
         </div>
@@ -79,6 +79,10 @@ const entries = [
     </section>
 
     <div class="home-body">
+      <div class="home-heading">
+        <h2>四個入口</h2>
+      </div>
+
       <ul class="home-list">
         <li v-for="entry in entries" :key="entry.title">
           <RouterLink class="home-card" :class="entry.ink" :to="entry.to">

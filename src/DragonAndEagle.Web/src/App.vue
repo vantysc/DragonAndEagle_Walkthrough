@@ -59,7 +59,13 @@ watch(() => route.fullPath, () => (drawerOpen.value = false))
         aria-label="選單"
         @click="drawerOpen = !drawerOpen"
       >
-        {{ drawerOpen ? '✕' : '☰' }}
+        <!-- 收起時是三條各借一支墨的橫槓，展開時換成一個叉——狀態靠 aria-expanded 講，這裡只負責看得懂 -->
+        <template v-if="drawerOpen">✕</template>
+        <span v-else class="nav-toggle-bars" aria-hidden="true">
+          <span />
+          <span />
+          <span />
+        </span>
       </button>
     </nav>
 

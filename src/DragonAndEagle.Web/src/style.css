@@ -36,6 +36,11 @@
   --page-ink-bg: var(--celadon-bg);
   --page-ink-text: var(--celadon-ink);
 
+  /* 頁首導覽的兩支：未選中與選中。跟 --page-ink 分開是因為它們要壓在頁首那張
+     淺色紙上當字，比霧底上的 -ink 再深一階才過得了 4.5:1。 */
+  --nav-ink: #4e7078;
+  --nav-ink-active: #1f3d45;
+
   --text: #4f6e80;
   --text-h: #2d4859;
   /* 規格原本寫 #7B95A2，但它壓在新底色上只有 2.98:1——.hint 是 14px 的正文字級，
@@ -51,6 +56,8 @@
   --border-strong: rgba(155, 181, 191, 0.62);
   --field-bg: rgba(240, 247, 249, 0.8);
   --field-border: rgba(99, 135, 166, 0.4);
+  /* 欄位標籤比正文淡一階，但仍比 --muted 深——它是要讀的字，不是註腳 */
+  --label-ink: #4f6e80;
   --code-bg: rgba(226, 240, 240, 0.72);
 
   --accent: var(--celadon-ink);
@@ -65,8 +72,9 @@
   --shadow:
     rgba(45, 72, 89, 0.05) 0 1px 2px, rgba(45, 72, 89, 0.07) 0 12px 30px;
 
-  /* 固定頁首的高度。捲到錨點與命中處時要讓出這麼多，否則會被頁首蓋住。 */
-  --head-h: 68px;
+  /* 固定頁首的高度。捲到錨點與命中處時要讓出這麼多，否則會被頁首蓋住。
+     頁首改成 16px 上下內距＋基線對齊的導覽之後量到 74px。 */
+  --head-h: 74px;
 
   --sans: 'Noto Sans TC', system-ui, 'PingFang TC', 'Microsoft JhengHei', sans-serif;
   --heading: 'Noto Serif TC', 'Songti TC', serif;
@@ -100,7 +108,7 @@
 body {
   margin: 0;
   background:
-    radial-gradient(78% 55% at 6% -4%, rgba(63, 140, 147, 0.2), transparent 62%),
+    radial-gradient(78% 55% at 4% -6%, rgba(63, 140, 147, 0.2), transparent 62%),
     radial-gradient(62% 48% at 100% 6%, rgba(169, 116, 75, 0.18), transparent 64%),
     radial-gradient(58% 46% at 92% 96%, rgba(122, 110, 156, 0.18), transparent 62%),
     radial-gradient(64% 42% at -6% 100%, rgba(94, 138, 114, 0.16), transparent 64%),
@@ -109,22 +117,50 @@ body {
 }
 
 /*
-  配裝表那一頁的紙偏暖：底色整片換成 #F7F4EF 那一階，赭石那團挪到左上帶頭，
-  其餘三團退到 .16。強度還在 .16–.24 之內，只是換了順序。
+  每一頁的煙靄配方不一樣：該頁自己那支墨排第一團、也最濃（.24），其餘幾支退到
+  .16–.22 陪襯。強度全都還在 .16–.24 之內，換的是順序、位置與底色那一階。
 
   為什麼是 body:has() 而不是把 class 掛到 body：App.vue 只管得到 header／main／
-  tab-bar 三個節點，動 body 得去碰 router 或 main.ts，那是這輪講好不動的地方。
+  tab-bar 三個節點，動 body 得去碰 router 或 main.ts，那是講好不動的地方。
 
-  background 是簡寫，會把 attachment 重設回 scroll，所以這裡要再寫一次 fixed——
-  上面 body 那條的 longhand 特異性比這條低，蓋不回來。
+  background 是簡寫，會把 attachment 重設回 scroll，所以每一條都要再寫一次
+  fixed——上面 body 那條的 longhand 特異性比這些低，蓋不回來。
 */
+body:has(.page-guide) {
+  background:
+    radial-gradient(70% 50% at 2% -4%, rgba(63, 140, 147, 0.24), transparent 62%),
+    radial-gradient(58% 44% at 100% 8%, rgba(169, 116, 75, 0.16), transparent 64%),
+    radial-gradient(56% 42% at 88% 98%, rgba(94, 138, 114, 0.18), transparent 62%),
+    linear-gradient(180deg, #f0f7f7, #edf4f3 56%, #f2f5f0);
+  background-attachment: fixed;
+}
+
+body:has(.page-plan) {
+  background:
+    radial-gradient(70% 50% at 2% -4%, rgba(99, 135, 166, 0.24), transparent 62%),
+    radial-gradient(58% 46% at 100% 4%, rgba(63, 140, 147, 0.22), transparent 64%),
+    radial-gradient(56% 44% at 94% 88%, rgba(122, 110, 156, 0.18), transparent 62%),
+    radial-gradient(60% 40% at -4% 98%, rgba(94, 138, 114, 0.16), transparent 64%),
+    linear-gradient(180deg, #f1f7fa, #eaf2f5 56%, #edf3f2);
+  background-attachment: fixed;
+}
+
+/* 配裝表那一頁的紙偏暖：赭石那團挪到右上帶頭，底色整片換成 #F7F4EF 那一階 */
 body:has(.page-loadout) {
   background:
-    radial-gradient(78% 55% at 6% -4%, rgba(169, 116, 75, 0.2), transparent 62%),
-    radial-gradient(62% 48% at 100% 6%, rgba(63, 140, 147, 0.16), transparent 64%),
-    radial-gradient(58% 46% at 92% 96%, rgba(122, 110, 156, 0.16), transparent 62%),
-    radial-gradient(64% 42% at -6% 100%, rgba(94, 138, 114, 0.16), transparent 64%),
-    linear-gradient(180deg, #f7f4ef, #f4eee4 52%, #f6f2ea);
+    radial-gradient(72% 52% at 100% -6%, rgba(169, 116, 75, 0.24), transparent 62%),
+    radial-gradient(60% 46% at 0% 10%, rgba(63, 140, 147, 0.18), transparent 64%),
+    radial-gradient(58% 44% at 92% 96%, rgba(122, 110, 156, 0.16), transparent 62%),
+    linear-gradient(180deg, #f7f4ef, #f1f3f1 54%, #eef3f4);
+  background-attachment: fixed;
+}
+
+body:has(.page-search) {
+  background:
+    radial-gradient(68% 48% at 100% -4%, rgba(122, 110, 156, 0.24), transparent 62%),
+    radial-gradient(58% 44% at 0% 12%, rgba(63, 140, 147, 0.18), transparent 64%),
+    radial-gradient(56% 42% at 88% 98%, rgba(169, 116, 75, 0.16), transparent 62%),
+    linear-gradient(180deg, #f4f3f9, #edf2f4 56%, #f1f4f1);
   background-attachment: fixed;
 }
 
@@ -137,6 +173,8 @@ body:has(.page-loadout) {
   --page-ink: var(--celadon);
   --page-ink-bg: var(--celadon-bg);
   --page-ink-text: var(--celadon-ink);
+  --nav-ink: #4e7078;
+  --nav-ink-active: #1f3d45;
 }
 
 .page-plan {
@@ -145,18 +183,26 @@ body:has(.page-loadout) {
   --page-ink: var(--slate);
   --page-ink-bg: #e4edf4;
   --page-ink-text: #4a6b85;
+  --nav-ink: #5e7a88;
+  --nav-ink-active: #2d4859;
 }
 
 .page-loadout {
   --page-ink: var(--ochre);
   --page-ink-bg: var(--ochre-bg);
   --page-ink-text: var(--ochre-ink);
+  --nav-ink: #6e5a48;
+  --nav-ink-active: #4a3324;
+  /* 這一頁的紙是暖的，欄位標籤跟著走暖調，冷灰壓在赭石底上會顯髒 */
+  --label-ink: #6e5a48;
 }
 
 .page-search {
   --page-ink: var(--wisteria);
   --page-ink-bg: var(--wisteria-bg);
   --page-ink-text: var(--wisteria-ink);
+  --nav-ink: #5d5675;
+  --nav-ink-active: #3a3352;
 }
 
 /*
@@ -244,7 +290,8 @@ code {
   backdrop-filter: blur(10px);
   border-bottom: 1px solid rgba(155, 181, 191, 0.4);
 
-  /* 底緣壓一條 2px 的墨線，顏色跟著當前分頁走——換頁時最先被看見的就是它 */
+  /* 底緣壓一條 2px 的墨線，顏色跟著當前分頁走——換頁時最先被看見的就是它。
+     這條是沒有 .page-* 時的退路，四個分頁各自的配方在下面覆寫掉。 */
   &::after {
     content: '';
     position: absolute;
@@ -261,58 +308,142 @@ code {
   }
 }
 
-/* 首頁的頁首坐在水墨 hero 上面，跟它同一塊深墨 */
+/*
+  頁首的紙也是一頁一色：底色、底緣那條 1px 邊、還有 2px 墨線的三個 stop 各一組。
+  墨線的第二支刻意不是自己那支——攻略配苔綠、進度配青碧轉藤紫、配裝配金、搜尋配藍墨，
+  兩支墨化在一起才像暈開的，單色會像色塊。數值照參照檔 2b–2e 抄。
+*/
+.site-head.page-guide {
+  background: linear-gradient(180deg, rgba(240, 248, 248, 0.94), rgba(232, 243, 243, 0.88));
+  border-bottom-color: rgba(63, 140, 147, 0.3);
+
+  &::after {
+    background: linear-gradient(90deg, #3f8c93, rgba(94, 138, 114, 0.5) 42%, rgba(94, 138, 114, 0));
+  }
+}
+
+.site-head.page-plan {
+  background: linear-gradient(180deg, rgba(242, 248, 250, 0.94), rgba(235, 243, 244, 0.88));
+  border-bottom-color: rgba(155, 181, 191, 0.4);
+
+  &::after {
+    background: linear-gradient(90deg, #6387a6, rgba(63, 140, 147, 0.6) 38%, rgba(122, 110, 156, 0));
+  }
+}
+
+.site-head.page-loadout {
+  background: linear-gradient(180deg, rgba(250, 246, 241, 0.94), rgba(244, 238, 231, 0.88));
+  border-bottom-color: rgba(169, 116, 75, 0.3);
+
+  &::after {
+    background: linear-gradient(90deg, #a9744b, rgba(201, 150, 86, 0.5) 40%, rgba(201, 150, 86, 0));
+  }
+}
+
+.site-head.page-search {
+  background: linear-gradient(180deg, rgba(245, 244, 250, 0.94), rgba(238, 237, 246, 0.88));
+  border-bottom-color: rgba(122, 110, 156, 0.28);
+
+  &::after {
+    background: linear-gradient(90deg, #7a6e9c, rgba(99, 135, 166, 0.5) 42%, rgba(99, 135, 166, 0));
+  }
+}
+
+/*
+  首頁的頁首坐在水墨 hero 上面，跟它同一塊深墨。
+
+  參照檔 2a 的頁首是全透明的，只有一條 rgba(220,238,242,.16) 的底線——但那份 mock
+  不會捲動。站上這條是 sticky，透明的話霧白字捲到淺色內容上就直接不見了。折衷是把
+  底色換成接住 hero 頂端那一階的深墨漸層：停在最上面時跟 hero 是同一塊，捲下去之後
+  仍然不透明。
+*/
 .site-head-ink {
-  background: var(--ink-deep);
-  border-bottom-color: transparent;
+  background: linear-gradient(180deg, #16252f, #1b2f3b);
+  border-bottom-color: rgba(220, 238, 242, 0.16);
 
   /* 已經坐在 hero 的深墨上了，再壓一條線只會髒 */
   &::after {
     display: none;
   }
 
-  .brand-name,
-  .brand-sub,
+  /* 深墨上的頁首比淺色的高一階，站名也大一號 */
+  .brand {
+    @media (min-width: 640px) {
+      padding: 20px 40px;
+    }
+  }
+
+  .brand-name {
+    font-size: 22px;
+    color: #f0f7f9;
+  }
+
+  .brand-sub {
+    font-size: 12px;
+    letter-spacing: 0.22em;
+    color: #9bb5bf;
+  }
+
+  /* 四個連結原本全是 #dceef2，看不出人在哪一頁 */
   .brand a:not(.brand-name) {
-    color: #dceef2;
+    color: #a9c4cc;
   }
 
   .brand a:not(.brand-name).router-link-active {
-    border-bottom-color: #dceef2;
+    border-bottom-color: #6fbfc4;
+    color: #f0f7f9;
   }
 
   .nav-toggle {
     color: #dceef2;
     border-color: rgba(220, 238, 242, 0.4);
   }
+
+  /* 深墨底上才用得起參照檔那三個霧色 */
+  .nav-toggle-bars span:nth-child(1) {
+    background: #9bb5bf;
+  }
+
+  .nav-toggle-bars span:nth-child(2) {
+    background: #c9a96e;
+  }
+
+  .nav-toggle-bars span:nth-child(3) {
+    background: #6fbfc4;
+  }
 }
 
 .brand {
   display: flex;
-  align-items: center;
-  gap: 8px 26px;
+  align-items: baseline;
+  gap: 8px 28px;
   max-width: 1100px;
   margin: 0 auto;
-  padding: 14px 24px;
-  font-size: 14px;
+  /* 左右留 40px 跟 main.page-* 的內距對齊（見下面的 main） */
+  padding: 16px 40px;
+  font-size: 14.5px;
 
   a {
     text-decoration: none;
   }
 
   a:not(.brand-name) {
-    padding-bottom: 2px;
+    padding-bottom: 5px;
     border-bottom: 2px solid transparent;
-    color: var(--text);
+    letter-spacing: 0.06em;
+    color: var(--nav-ink);
   }
 
+  /* 選中那條底線用該頁那支墨的實色，不是拿來寫字的深值 */
   a:not(.brand-name).router-link-active {
-    border-bottom-color: var(--accent);
-    color: var(--text-h);
+    border-bottom-color: var(--page-ink);
+    color: var(--nav-ink-active);
   }
 
   @media (max-width: 639px) {
-    padding: 12px 16px;
+    /* 手機上只剩站名與漢堡，漢堡是 44px 的方塊，跟基線對齊會歪 */
+    align-items: center;
+    padding: 14px 18px;
   }
 }
 
@@ -323,14 +454,22 @@ code {
   margin-right: auto;
   font-family: var(--heading);
   font-size: 19px;
+  font-weight: 600;
   letter-spacing: 0.12em;
-  color: var(--text-h);
+  color: var(--nav-ink-active);
+
+  @media (max-width: 639px) {
+    font-size: 17px;
+    letter-spacing: 0.1em;
+  }
 }
 
 .brand-sub {
   font-family: var(--sans);
-  font-size: 13px;
-  letter-spacing: 0.08em;
+  /* 站名是 600，副標不跟——它是註記，跟著加粗就變成兩個一樣大聲的東西 */
+  font-weight: 400;
+  font-size: 11.5px;
+  letter-spacing: 0.2em;
   color: var(--muted);
 }
 
@@ -357,7 +496,37 @@ code {
   cursor: pointer;
 
   @media (max-width: 639px) {
+    display: grid;
+    place-items: center;
+  }
+}
+
+/*
+  三條長短不一的橫槓，各借一支墨——比一個 ☰ 字元更像這個站的東西。
+  參照檔那組是畫在深墨頁首上的霧色（#9BB5BF／#C9A96E／#6FBFC4），淺色頁首照抄只剩
+  1.9:1，連非文字元件的 3:1 都不到；所以淺底改用同三支墨的深值，霧色留給 .site-head-ink。
+*/
+.nav-toggle-bars {
+  display: grid;
+  gap: 4px;
+
+  span {
     display: block;
+    width: 20px;
+    height: 1.5px;
+  }
+
+  span:nth-child(1) {
+    background: #5e7a88;
+  }
+
+  span:nth-child(2) {
+    background: #a9744b;
+  }
+
+  span:nth-child(3) {
+    width: 13px;
+    background: #3f8c93;
   }
 }
 
@@ -388,12 +557,44 @@ code {
 main {
   max-width: 1100px;
   margin: 0 auto;
-  padding: 40px 24px 64px;
+  padding: 40px 40px 56px;
   min-height: 60svh;
 
   @media (max-width: 639px) {
     /* 底部固定導覽會蓋住最後一段 */
     padding: 28px 16px 90px;
+  }
+}
+
+/*
+  版心寬度一頁一個值：原文頁窄一點好讀、搜尋頁再窄（一條膠囊＋一疊命中，寬了會空），
+  進度追蹤最寬（左欄 320px ＋ 右欄一整排事件卡）。數值照參照檔 2b–2e。
+  手機上一律吃上面那條 28px 16px 90px，不分頁。
+*/
+@media (min-width: 640px) {
+  main.page-guide {
+    max-width: 1040px;
+  }
+
+  main.page-plan {
+    max-width: 1100px;
+    padding-top: 36px;
+  }
+
+  main.page-loadout {
+    max-width: 1000px;
+  }
+
+  main.page-search {
+    max-width: 820px;
+    padding-top: 44px;
+  }
+}
+
+/* 原文頁的紙卡自己有 22px 內距，外面再給 16px 就是兩層留白，手機上把外面那層收窄 */
+@media (max-width: 639px) {
+  main.page-guide {
+    padding: 18px 14px 90px;
   }
 }
 
@@ -407,15 +608,16 @@ main:has(.hero) {
   }
 }
 
+/* 深墨的頁尾把整張紙收在下面，跟首頁 hero 的深墨遙相呼應；不再需要那條分隔線 */
 .site-foot {
-  border-top: 1px solid var(--border);
-  padding: 24px;
-  font-size: 14px;
+  padding: 26px 40px;
+  background: linear-gradient(180deg, #1b2f3b, #16252f);
+  font-size: 13px;
   text-align: center;
-  color: var(--muted);
+  color: #8fa9b5;
 
   @media (max-width: 639px) {
-    padding-bottom: calc(24px + 76px);
+    padding: 26px 16px calc(26px + 76px);
   }
 }
 
@@ -429,12 +631,12 @@ main:has(.hero) {
     position: fixed;
     inset: auto 0 0;
     z-index: 20;
-    padding-bottom: env(safe-area-inset-bottom);
+    padding: 0 6px env(safe-area-inset-bottom);
     /* 它蓋在內容上，這裡的不透明度刻意偏高——透太多就看不清字了 */
-    background: rgba(255, 255, 255, 0.94);
-    -webkit-backdrop-filter: blur(10px);
-    backdrop-filter: blur(10px);
-    border-top: 1px solid var(--border);
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.9), rgba(240, 247, 249, 0.94));
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+    border-top: 1px solid rgba(155, 181, 191, 0.44);
   }
 
   /*
@@ -446,8 +648,9 @@ main:has(.hero) {
     position: relative;
     display: grid;
     justify-items: center;
-    gap: 2px;
-    padding: 8px 0 14px;
+    align-content: center;
+    gap: 4px;
+    padding: 9px 0 14px;
     min-height: 44px;
     font-size: 11px;
     letter-spacing: 0.04em;
@@ -496,8 +699,8 @@ main:has(.hero) {
   }
 
   svg {
-    width: 20px;
-    height: 20px;
+    width: 16px;
+    height: 16px;
     fill: none;
     stroke: currentColor;
     stroke-width: 1.6;
@@ -517,6 +720,8 @@ main:has(.hero) {
 .lede {
   margin-top: 10px;
   max-width: 62ch;
+  font-size: 15.5px;
+  line-height: 1.95;
 }
 
 .sources {
@@ -545,11 +750,11 @@ main:has(.hero) {
   overflow: hidden;
   color: #e9f3f6;
   background:
-    radial-gradient(58% 62% at 84% 6%, rgba(201, 150, 86, 0.34), transparent 68%),
-    radial-gradient(54% 58% at 10% 8%, rgba(63, 140, 147, 0.34), transparent 68%),
-    radial-gradient(52% 56% at 6% 94%, rgba(122, 110, 156, 0.34), transparent 68%),
-    radial-gradient(56% 52% at 92% 96%, rgba(94, 138, 114, 0.26), transparent 68%),
-    linear-gradient(165deg, #16252f, #233f4f 42%, #2d4859 72%, #325a62);
+    radial-gradient(86% 62% at 84% 8%, rgba(201, 150, 86, 0.34), transparent 60%),
+    radial-gradient(70% 55% at 6% 18%, rgba(63, 140, 147, 0.34), transparent 62%),
+    radial-gradient(76% 60% at 24% 104%, rgba(122, 110, 156, 0.34), transparent 62%),
+    radial-gradient(60% 46% at 96% 92%, rgba(94, 138, 114, 0.26), transparent 64%),
+    linear-gradient(165deg, #16252f 0%, #233f4f 42%, #2d4859 72%, #325a62 100%);
 }
 
 /* 文字欄比圖欄寬一點：等寬兩欄會把左邊的標語壓到每行斷得很碎 */
@@ -558,9 +763,9 @@ main:has(.hero) {
   grid-template-columns: 1.05fr 0.95fr;
   align-items: center;
   gap: 40px;
-  max-width: 1100px;
+  max-width: 1080px;
   margin: 0 auto;
-  padding: 72px 24px 80px;
+  padding: 72px 40px 92px;
 
   @media (max-width: 1023px) {
     grid-template-columns: 1fr;
@@ -569,42 +774,67 @@ main:has(.hero) {
   }
 
   @media (max-width: 639px) {
-    padding: 32px 16px 40px;
+    padding: 32px 20px 38px;
   }
 }
 
 .hero-eyebrow {
+  margin: 0 0 18px;
   font-family: var(--mono);
   font-size: 12px;
-  letter-spacing: 0.2em;
+  letter-spacing: 0.34em;
   color: #c9a96e;
+
+  @media (max-width: 639px) {
+    margin-bottom: 12px;
+    font-size: 11px;
+    letter-spacing: 0.26em;
+  }
 }
 
 .hero-title {
-  margin: 14px 0 0;
+  margin: 0 0 20px;
   font-size: 52px;
-  color: #f0f9fb;
+  line-height: 1.28;
+  letter-spacing: 0.04em;
+  color: #f5fbfc;
 
   @media (max-width: 1023px) {
     font-size: 34px;
   }
 
   @media (max-width: 639px) {
-    font-size: 27px;
+    margin-bottom: 14px;
+    font-size: 30px;
+    line-height: 1.4;
   }
 }
 
 .hero-lede {
-  margin-top: 16px;
-  max-width: 46ch;
-  color: rgba(233, 243, 246, 0.86);
+  margin: 0;
+  max-width: 44ch;
+  font-size: 16px;
+  line-height: 1.95;
+  color: #c6dce0;
+
+  @media (max-width: 639px) {
+    font-size: 14.5px;
+    line-height: 1.9;
+  }
 }
 
 .hero-cta {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
-  margin-top: 28px;
+  gap: 14px;
+  margin-top: 32px;
+
+  /* 手機上兩顆各佔一整行，拇指按得到 */
+  @media (max-width: 639px) {
+    display: grid;
+    gap: 10px;
+    margin-top: 18px;
+  }
 }
 
 /* 主 CTA 從霧白過到暖白，跟 hero 右上那團赭石呼應 */
@@ -612,23 +842,32 @@ main:has(.hero) {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
-  padding: 10px 24px;
+  padding: 13px 26px;
   border-radius: 999px;
   border: 1px solid transparent;
   background: linear-gradient(135deg, #dceef2, #efe3ce);
-  color: var(--ink-deep);
+  color: #1b2f3b;
   font-size: 15px;
+  letter-spacing: 0.06em;
   text-decoration: none;
+  box-shadow: 0 8px 24px rgba(12, 24, 32, 0.34);
 
   &:hover {
     background: linear-gradient(135deg, #eaf5f8, #f6efe2);
+  }
+
+  @media (max-width: 639px) {
+    display: block;
+    padding: 14px;
+    text-align: center;
   }
 }
 
 .pill-button-ghost {
   background: transparent;
-  border-color: rgba(220, 238, 242, 0.55);
+  border-color: rgba(220, 238, 242, 0.42);
   color: #dceef2;
+  box-shadow: none;
 
   &:hover {
     background: rgba(220, 238, 242, 0.12);
@@ -641,7 +880,7 @@ main:has(.hero) {
   height: 340px;
   border-radius: 16px;
   overflow: hidden;
-  border: 1px solid rgba(220, 238, 242, 0.28);
+  border: 1px solid rgba(220, 238, 242, 0.3);
   background: #e9f3f6;
   box-shadow: 0 20px 48px rgba(10, 20, 28, 0.42);
 
@@ -658,7 +897,7 @@ main:has(.hero) {
     position: absolute;
     inset: 0;
     pointer-events: none;
-    background: linear-gradient(180deg, rgba(34, 57, 74, 0) 55%, rgba(34, 57, 74, 0.32));
+    background: linear-gradient(180deg, rgba(22, 37, 47, 0) 56%, rgba(22, 37, 47, 0.34));
   }
 
   @media (max-width: 1023px) {
@@ -669,20 +908,56 @@ main:has(.hero) {
     height: 150px;
     border-radius: 14px;
     margin-top: 20px;
+    box-shadow: 0 14px 32px rgba(10, 20, 28, 0.4);
 
     img {
       object-position: 50% 34%;
+    }
+
+    &::after {
+      background: linear-gradient(180deg, rgba(22, 37, 47, 0) 58%, rgba(22, 37, 47, 0.32));
     }
   }
 }
 
 .home-body {
-  max-width: 1100px;
+  max-width: 1080px;
   margin: 0 auto;
-  padding: 56px 24px 0;
+  padding: 56px 40px 0;
 
   @media (max-width: 639px) {
-    padding: 36px 16px 0;
+    padding: 24px 18px 0;
+  }
+}
+
+/* 「四個入口」：標題後面拖一條由青碧化到藤紫的 2px 墨線，把四張卡框成一區 */
+.home-heading {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  margin-bottom: 24px;
+
+  h2 {
+    margin: 0;
+    font-size: 22px;
+    letter-spacing: 0.1em;
+    color: #2d4859;
+  }
+
+  &::after {
+    content: '';
+    flex: 1;
+    height: 2px;
+    border-radius: 2px;
+    background: linear-gradient(90deg, #3f8c93, rgba(169, 116, 75, 0.5) 42%, rgba(122, 110, 156, 0));
+  }
+
+  @media (max-width: 639px) {
+    margin-bottom: 16px;
+
+    h2 {
+      font-size: 19px;
+    }
   }
 }
 
@@ -694,7 +969,11 @@ main:has(.hero) {
   gap: 16px;
 
   @media (min-width: 640px) {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  @media (max-width: 639px) {
+    gap: 11px;
   }
 }
 
@@ -702,7 +981,7 @@ main:has(.hero) {
   display: grid;
   gap: 8px;
   height: 100%;
-  padding: 24px;
+  padding: 26px 28px;
   border: 1px solid var(--border);
   border-radius: 16px;
   background: var(--card);
@@ -729,24 +1008,46 @@ main:has(.hero) {
     outline: 2px solid var(--accent);
     outline-offset: 2px;
   }
+
+  @media (max-width: 639px) {
+    gap: 6px;
+    padding: 18px 20px;
+    border-radius: 14px;
+  }
 }
 
 .home-no {
-  font-size: 12px;
+  font-size: 11px;
+  /* .article-no/.home-no/.eyebrow 那條共用規則給的是 .2em，這裡窄一階 */
+  letter-spacing: 0.18em;
+
+  @media (max-width: 639px) {
+    font-size: 10.5px;
+  }
 }
 
 .home-title {
   font-family: var(--heading);
   font-size: 21px;
   font-weight: 600;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.08em;
   color: var(--text-h);
+
+  @media (max-width: 639px) {
+    font-size: 18px;
+    letter-spacing: 0.06em;
+  }
 }
 
 .home-hint {
-  font-size: 15px;
+  font-size: 14.5px;
   line-height: 1.85;
   color: var(--text);
+
+  @media (max-width: 639px) {
+    font-size: 13.5px;
+    line-height: 1.8;
+  }
 }
 
 /*
@@ -840,22 +1141,23 @@ main:has(.hero) {
 }
 
 .home-stats {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 16px;
-  margin: 40px 0 0;
-  padding: 24px;
-  border: 1px solid var(--border);
+  display: flex;
+  margin: 32px 0 0;
+  padding: 22px 28px;
+  border: 1px solid rgba(155, 181, 191, 0.45);
   border-radius: 16px;
-  background: var(--card);
+  background: linear-gradient(120deg, rgba(255, 255, 255, 0.88), rgba(255, 255, 255, 0.62));
   -webkit-backdrop-filter: blur(7px);
   backdrop-filter: blur(7px);
-  box-shadow: var(--shadow);
+  box-shadow: 0 10px 28px rgba(45, 72, 89, 0.06);
   text-align: left;
 
   @media (max-width: 639px) {
-    grid-template-columns: 1fr;
-    gap: 20px;
+    flex-direction: column;
+  }
+
+  > div {
+    flex: 1;
   }
 
   > div + div {
@@ -873,7 +1175,7 @@ main:has(.hero) {
   }
 
   dd {
-    margin: 4px 0 0;
+    margin: 6px 0 0;
     font-family: var(--heading);
     font-size: 26px;
     color: var(--text-h);
@@ -1001,9 +1303,11 @@ main:has(.hero) {
   font-size: 14px;
 
   a {
-    padding: 4px 12px;
-    border-left: 2px solid var(--border);
-    color: var(--text);
+    padding: 7px 12px;
+    border-left: 2px solid transparent;
+    border-radius: 8px;
+    font-size: 13.5px;
+    color: var(--nav-ink);
     text-decoration: none;
     line-height: 1.7;
   }
@@ -1022,7 +1326,6 @@ main:has(.hero) {
     );
     border-left-color: var(--page-ink);
     color: var(--text-h);
-    border-radius: 0 8px 8px 0;
   }
 
   @media (max-width: 1023px) {
@@ -1030,49 +1333,102 @@ main:has(.hero) {
   }
 }
 
+/* gap 已經給了 2px，這裡補到參照檔的 12px。色用 --muted（參照檔的 #5E848C 只有 4.0:1）。 */
+.side-toc-label {
+  margin: 0 0 10px;
+  font-size: 11.5px;
+  letter-spacing: 0.24em;
+  color: var(--muted);
+}
+
+/*
+  「跳到」那排膠囊。改版前它在桌機被藏起來（左邊已經有釘著的那條），現在兩個都留：
+  左邊那條是讀到一半要換地方時用的，這一排是剛打開這篇時先看有哪些地點。
+*/
 .toc {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
-  padding: 16px;
-  margin-bottom: 32px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--bg-soft);
+  margin: 0 0 26px;
+  padding: 16px 18px;
+  border: 1px solid color-mix(in oklch, var(--page-ink), transparent 78%);
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(226, 240, 240, 0.8), rgba(246, 238, 228, 0.5));
   font-size: 14px;
 
   a {
-    padding: 4px 14px;
+    padding: 4px 12px;
     border-radius: 999px;
-    background: var(--accent-bg);
+    background: rgba(255, 255, 255, 0.8);
+    font-size: 13.5px;
     color: var(--accent);
     text-decoration: none;
   }
+}
 
-  /* 桌機有左邊那條釘著的，這排膠囊只留給窄螢幕 */
-  @media (min-width: 1024px) {
-    display: none;
-  }
+.toc-label {
+  margin-right: 4px;
+  font-size: 13px;
+  color: var(--muted);
 }
 
 /* ── 原文正文 ───────────────────────────────────────── */
 
-/* 長文包一層暖白的紙，跟冷底的煙靄分開——整篇讀下來眼睛才不會一直在冷色裡 */
+/*
+  長文包一層暖白的紙，跟冷底的煙靄分開——整篇讀下來眼睛才不會一直在冷色裡。
+  篇號、標題、來源與「跳到」都在紙裡面：它們跟正文是同一篇文章。
+*/
+.paper {
+  padding: 34px 38px;
+  border: 1px solid rgba(155, 181, 191, 0.4);
+  border-radius: 18px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.94), rgba(253, 251, 247, 0.82));
+  box-shadow: 0 16px 40px rgba(45, 72, 89, 0.08);
+
+  @media (max-width: 639px) {
+    padding: 22px 20px;
+    border-radius: 16px;
+    box-shadow: 0 12px 30px rgba(45, 72, 89, 0.07);
+  }
+
+  /* 紙裡的標題不另外撐間距，下面的「跳到」或正文自己會給 */
+  .page-head {
+    margin-bottom: 26px;
+  }
+
+  h1 {
+    margin: 0 0 14px;
+    font-size: 36px;
+    line-height: 1.4;
+    letter-spacing: 0.04em;
+
+    @media (max-width: 639px) {
+      font-size: 25px;
+      line-height: 1.5;
+      letter-spacing: 0.03em;
+    }
+  }
+
+  .eyebrow {
+    margin: 0 0 10px;
+    font-size: 12px;
+    letter-spacing: 0.24em;
+    color: var(--page-ink);
+  }
+
+  .sources {
+    margin: 0;
+    font-size: 14px;
+    color: var(--muted);
+  }
+}
+
 .prose {
   font-size: 17px;
   line-height: 2.05;
-  padding: 8px 28px 32px;
-  border: 1px solid var(--border);
-  border-radius: 16px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.94), rgba(253, 251, 247, 0.82));
-  box-shadow: var(--shadow);
 
-  @media (max-width: 639px) {
-    padding: 4px 16px 24px;
-    border-radius: 12px;
-  }
-
-  /* 現在有紙的邊界了，第一段不要再自己撐一個 48px 的上緣 */
+  /* 紙的上緣已經由 .page-head 讓開了，第一段不要再自己撐一個 48px */
   > :first-child {
     margin-top: 0;
   }
@@ -1082,7 +1438,14 @@ main:has(.hero) {
     /* sticky 的頁首會蓋住錨點，留出讓位的高度 */
     scroll-margin-top: var(--head-h);
     margin: 48px 0 16px;
-    padding-bottom: 12px;
+    padding-bottom: 9px;
+    font-size: 24px;
+    letter-spacing: 0.08em;
+
+    @media (max-width: 639px) {
+      font-size: 20px;
+      letter-spacing: 0.06em;
+    }
   }
 
   /* 2px 圓頭墨條取代原本的 1px 實線，顏色跟著分頁走 */
@@ -1098,17 +1461,21 @@ main:has(.hero) {
   }
 
   p {
-    margin: 18px 0;
+    margin: 16px 0;
+
+    @media (max-width: 639px) {
+      font-size: 16px;
+    }
   }
 
   img {
     display: block;
     max-width: 100%;
     height: auto;
-    margin: 24px auto;
+    margin: 22px auto;
     border: 1px solid color-mix(in oklch, var(--page-ink), transparent 78%);
     border-radius: 12px;
-    box-shadow: var(--shadow);
+    box-shadow: 0 8px 22px rgba(45, 72, 89, 0.09);
   }
 
   ul,
@@ -1136,11 +1503,18 @@ main:has(.hero) {
   }
 
   blockquote {
-    margin: 24px 0;
-    padding: 8px 18px;
-    border-left: 3px solid var(--accent);
+    margin: 22px 0;
+    padding: 14px 20px;
+    border-left: 3px solid var(--page-ink);
     border-radius: 0 10px 10px 0;
-    background: var(--accent-bg);
+    background: linear-gradient(
+      90deg,
+      color-mix(in oklch, var(--page-ink-bg), transparent 10%),
+      color-mix(in oklch, var(--page-ink-bg), transparent 65%)
+    );
+    font-size: 16px;
+    line-height: 1.95;
+    color: var(--accent);
   }
 }
 
@@ -1159,6 +1533,11 @@ main:has(.hero) {
     min-width: 0;
   }
 
+  /* 四格總覽講的是整局，不屬於任何一欄，橫跨上方 */
+  > .scoreboard {
+    grid-column: 1 / -1;
+  }
+
   @media (max-width: 1023px) {
     grid-template-columns: 1fr;
   }
@@ -1172,20 +1551,69 @@ main:has(.hero) {
   @media (max-width: 1023px) {
     position: static;
   }
+
+  /* 手機上存檔設定收成一行，排在總覽之前——先確認「這是誰的存檔」再看數字 */
+  @media (max-width: 639px) {
+    order: -1;
+
+    /* 收起時整張卡就是靠右的一行「存檔設定 ▸」，不佔掉手機的第一屏 */
+    details:not([open]).panel {
+      padding: 12px 16px;
+    }
+
+    .panel-title {
+      justify-content: flex-end;
+      font-size: 12.5px;
+      color: var(--accent);
+
+      /* 這裡貼著標題當一個記號用，不是桌機那種靠右的「▾ 收起」 */
+      &::after {
+        margin-left: 4px;
+        content: '▾';
+      }
+    }
+
+    details:not([open]) > .panel-title {
+      margin-bottom: 0;
+
+      &::after {
+        content: '▸';
+      }
+    }
+  }
 }
 
 .panel {
   margin-bottom: 24px;
   padding: 22px;
-  border: 1px solid var(--border);
+  border: 1px solid rgba(155, 181, 191, 0.46);
   border-radius: 16px;
   background: var(--card);
   -webkit-backdrop-filter: blur(7px);
   backdrop-filter: blur(7px);
-  box-shadow: var(--shadow);
+  box-shadow: 0 12px 30px rgba(45, 72, 89, 0.07);
 
+  /* 卡裡的 h2 後面拖一條 2px 墨線把標題與內容分開，取代原本沒有分隔的貼法 */
   h2 {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
     margin: 0 0 16px;
+    font-size: 19px;
+    letter-spacing: 0.08em;
+
+    &::after {
+      content: '';
+      flex: 1;
+      height: 2px;
+      border-radius: 2px;
+      background: linear-gradient(
+        90deg,
+        var(--page-ink),
+        color-mix(in oklch, var(--page-ink), transparent 60%) 46%,
+        transparent
+      );
+    }
   }
 
   h3 {
@@ -1200,46 +1628,95 @@ main:has(.hero) {
 }
 
 .panel-danger {
-  border-color: var(--danger-border);
-  background: var(--danger-bg);
+  padding: 22px 24px;
+  border: 1px solid rgba(168, 87, 81, 0.34);
+  border-left: 3px solid var(--rouge);
+  background: linear-gradient(180deg, rgba(252, 240, 238, 0.94), rgba(247, 231, 229, 0.78));
+  box-shadow: 0 12px 30px rgba(120, 60, 56, 0.1);
+
+  h2 {
+    margin-bottom: 8px;
+    color: var(--rouge-ink);
+
+    /* 胭脂卡自己就有左邊那條粗線了，標題後面不用再拖一條 */
+    &::after {
+      display: none;
+    }
+  }
+
+  > .hint {
+    margin: 8px 0 16px;
+    font-size: 13px;
+    color: #96665f;
+  }
 }
 
+/*
+  display:flex 會把 <summary> 從 list-item 變成一般盒子，預設那個小三角也跟著不見，
+  所以右邊自己補一句「收起／展開」——參照檔的存檔設定就是這樣標的，而且比三角形清楚。
+*/
 .panel-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 18px;
   cursor: pointer;
   font-family: var(--heading);
-  font-size: 19px;
-  letter-spacing: 0.06em;
+  font-size: 17px;
+  letter-spacing: 0.08em;
   color: var(--text-h);
+
+  &::after {
+    content: '▾ 收起';
+    margin-left: auto;
+    font-family: var(--sans);
+    font-size: 12px;
+    letter-spacing: normal;
+    color: var(--muted);
+  }
+}
+
+details:not([open]) > .panel-title::after {
+  content: '▸ 展開';
 }
 
 .hint {
-  margin-top: 6px;
-  font-size: 14px;
-  line-height: 1.8;
+  margin: 9px 0 0;
+  font-size: 12.5px;
+  line-height: 1.7;
   color: var(--muted);
 }
 
 .field {
-  margin-bottom: 20px;
+  margin-bottom: 16px;
 
-  > label,
+  /* label 貼著一個輸入框，field-label 領著一排膠囊——後者多 2px 才不會黏在膠囊上 */
+  > label {
+    display: block;
+    margin-bottom: 7px;
+    font-size: 13px;
+    color: var(--label-ink);
+  }
+
   .field-label {
     display: block;
-    margin-bottom: 8px;
-    font-size: 14px;
-    letter-spacing: 0.06em;
-    color: var(--text-h);
+    margin-bottom: 9px;
+    font-size: 13px;
+    color: var(--label-ink);
   }
 }
 
 /* 輸入框不做玻璃紙——可以打字的地方要看得出是凹進去的，跟卡片分得開 */
 input[type='number'],
 select {
+  /* 側欄只有 276px，長 option（「未選（不篩掉任何出身限定的內容）」）會把 select 撐出欄外 */
+  width: 100%;
+  box-sizing: border-box;
   font: inherit;
-  font-size: 16px;
-  padding: 8px 12px;
+  font-size: 15px;
+  padding: 9px 12px;
   border: 1px solid var(--field-border);
-  border-radius: 10px;
+  border-radius: 9px;
   background: var(--field-bg);
   color: var(--text-h);
 
@@ -1258,37 +1735,51 @@ select {
 .stats {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 10px;
+  gap: 9px;
 
+  /* 名稱與數字同一行：屬性名都是兩個字，橫排比上下堆疊省一半高度 */
   label {
-    display: grid;
-    gap: 4px;
+    display: flex;
+    align-items: center;
+    gap: 7px;
     min-width: 0;
-    font-size: 14px;
+    font-size: 13px;
+    color: var(--label-ink);
+  }
+
+  /* flex:none + nowrap 才不會讓「輕功」被壓成一字一行 */
+  span {
+    flex: none;
+    white-space: nowrap;
   }
 
   input {
-    width: 100%;
+    /* width:0 是起點，讓 flex:1 從零開始長；只寫 min-width:0 的話固有寬度仍是起點 */
+    flex: 1;
+    width: 0;
     min-width: 0;
     box-sizing: border-box;
+    font-size: 14px;
+    padding: 6px 8px;
+    border-color: rgba(99, 135, 166, 0.36);
+    border-radius: 7px;
   }
 }
 
-/* 路線與分歧：膠囊，選中就是深墨底霧白字 */
+/*
+  路線與分歧：膠囊，選中就是墨底霧白字。骨架寫在這裡，配色兩頁各有一套——
+  參照檔的進度追蹤是青碧霧底、配裝表是暖白底，不是同一顆膠囊換個墨色而已。
+  透明邊框先佔位，選中時只換顏色，膠囊不會跳動。
+*/
 .choice-chip {
   position: relative;
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  margin: 0 8px 8px 0;
-  padding: 7px 16px;
+  /* 參照檔的膠囊是 <span>，沒有觸控目標與鍵盤焦點的問題；我們是 <label>，36px 是下限 */
   min-height: 36px;
-  border: 1px solid var(--border-strong);
+  border: 1px solid transparent;
   border-radius: 999px;
-  /* 膠囊是卡中卡，用單一值就好——巢狀的 blur 疊起來會糊掉底下的煙靄 */
-  background: var(--card-flat);
-  font-size: 14px;
-  color: var(--text);
   cursor: pointer;
 
   /* input 還在（要能對焦、能被測試設值），只是不畫出來——膠囊自己就是狀態 */
@@ -1300,49 +1791,101 @@ select {
     margin: 0;
   }
 
-  &:has(input:checked) {
-    background: var(--ink-deep);
-    border-color: var(--ink-deep);
-    color: #e9f3f6;
-  }
-
   &:has(input:focus-visible) {
     outline: 2px solid var(--accent);
     outline-offset: 2px;
   }
 }
 
+.page-plan .choice-chip {
+  margin: 0 7px 7px 0;
+  padding: 6px 13px;
+  /* 膠囊是卡中卡，用單一值就好——巢狀的 blur 疊起來會糊掉底下的煙靄 */
+  background: rgba(226, 240, 240, 0.7);
+  border-color: rgba(63, 140, 147, 0.32);
+  font-size: 13px;
+  color: var(--celadon-ink);
+
+  &:has(input:checked) {
+    background: linear-gradient(135deg, #2d4859, #33606a);
+    border-color: #2d4859;
+    box-shadow: 0 4px 12px rgba(45, 72, 89, 0.24);
+    color: #eaf4f5;
+  }
+}
+
+.page-loadout .choice-chip {
+  margin: 0 8px 8px 0;
+  padding: 7px 15px;
+  background: rgba(255, 255, 255, 0.72);
+  border-color: rgba(169, 116, 75, 0.3);
+  font-size: 13.5px;
+  color: #6e5a48;
+
+  &:has(input:checked) {
+    background: linear-gradient(135deg, #8a5c39, #a9744b);
+    border-color: #8a5c39;
+    box-shadow: 0 4px 12px rgba(90, 66, 44, 0.24);
+    color: #fbf6ef;
+  }
+}
+
 .danger-button {
+  margin-top: 20px;
   font: inherit;
-  font-size: 15px;
-  padding: 10px 20px;
+  font-size: 14px;
+  padding: 9px 18px;
   min-height: 44px;
-  border-radius: 999px;
+  border-radius: 10px;
   cursor: pointer;
-  background: none;
-  border: 1px solid var(--danger-border);
+  background: rgba(247, 231, 229, 0.7);
+  border: 1px solid rgba(168, 87, 81, 0.4);
   color: var(--danger);
 }
 
 /* 記分板：一條深墨，右上角借一道赭石霞光，數字用襯線 */
 .scoreboard {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 20px;
-  margin: 0 0 24px;
-  padding: 20px 24px;
+  display: flex;
+  margin: 0 0 28px;
+  padding: 20px 26px;
   border-radius: 16px;
-  color: rgba(233, 243, 246, 0.86);
+  color: #dceef2;
   background:
     radial-gradient(60% 120% at 88% 0%, rgba(201, 150, 86, 0.3), transparent 62%),
     linear-gradient(120deg, #1f3a4a, #2d4859 46%, #33606a);
+  box-shadow: 0 16px 38px rgba(28, 46, 60, 0.28);
+
+  > div {
+    flex: 1;
+    min-width: 0;
+  }
 
   @media (max-width: 639px) {
-    grid-template-columns: 1fr 1fr;
+    flex-wrap: wrap;
+    gap: 14px;
+    margin-bottom: 16px;
+    padding: 16px 18px;
+    border-radius: 14px;
+
+    /* 前三格擠一行，第四格是一句話，讓它自己佔整行 */
+    > div {
+      flex: 1 1 22%;
+    }
+
+    > div:last-child {
+      flex-basis: 100%;
+    }
   }
 
   dt {
-    font-size: 13px;
+    font-size: 12px;
+    letter-spacing: 0.16em;
+    color: #9bb5bf;
+
+    @media (max-width: 639px) {
+      font-size: 10.5px;
+      letter-spacing: 0.14em;
+    }
   }
 
   dd {
@@ -1351,6 +1894,11 @@ select {
     font-size: 28px;
     line-height: 1.3;
     color: #f0f9fb;
+
+    @media (max-width: 639px) {
+      margin-top: 3px;
+      font-size: 20px;
+    }
   }
 
   /* 道德是唯一會被檢查點卡住的數字，配霞光的金色 */
@@ -1360,8 +1908,9 @@ select {
 
   /* 第四格是下一個道德檢查點，是一句話不是一個數字 */
   .score-line {
+    margin-top: 8px;
     font-family: var(--sans);
-    font-size: 15px;
+    font-size: 14px;
     line-height: 1.6;
   }
 }
@@ -1374,16 +1923,16 @@ select {
 
 .section-head {
   display: flex;
-  align-items: center;
-  gap: 10px;
+  align-items: baseline;
+  gap: 9px;
   width: 100%;
+  box-sizing: border-box;
   font: inherit;
-  font-size: 16px;
   text-align: left;
-  padding: 12px 20px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--card);
+  padding: 12px 16px;
+  border: 1px solid rgba(155, 181, 191, 0.4);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.7);
   -webkit-backdrop-filter: blur(7px);
   backdrop-filter: blur(7px);
   color: var(--text-h);
@@ -1401,40 +1950,54 @@ select {
 
 /* 展開時整段浮起來一點，收合時只是一條細邊 */
 .section:has(.section-body) .section-head {
-  border-color: color-mix(in oklch, var(--page-ink), transparent 62%);
+  border-color: color-mix(in oklch, var(--page-ink), transparent 64%);
   background: linear-gradient(
-    180deg,
-    color-mix(in oklch, var(--page-ink-bg), transparent 12%),
-    color-mix(in oklch, var(--page-ink-bg), transparent 48%)
+    135deg,
+    color-mix(in oklch, var(--page-ink-bg), transparent 8%),
+    color-mix(in oklch, var(--page-ink-bg), transparent 62%)
   );
+
+  .section-mark {
+    color: var(--page-ink);
+  }
 
   .section-title {
     font-family: var(--heading);
+    font-size: 16.5px;
     letter-spacing: 0.06em;
+    color: var(--page-ink-text);
+  }
+
+  .section-count {
+    background: var(--accent-bg);
+    color: var(--accent);
   }
 }
 
 .section-mark {
-  color: var(--accent);
-  font-size: 13px;
+  color: var(--muted);
+  font-size: 12px;
 }
 
 .section-title {
+  font-size: 15.5px;
   font-weight: 500;
+  color: var(--label-ink);
 }
 
+/* 收合時是中性的霧灰，展開才換上該頁的墨——數字本身不是重點，展開的那一段才是 */
 .section-count {
-  padding: 1px 10px;
+  padding: 1px 9px;
   border-radius: 999px;
-  background: var(--accent-bg);
+  background: rgba(155, 181, 191, 0.24);
   font-size: 12px;
-  color: var(--accent);
+  color: #5e7a88;
 }
 
 /* 兩段同名的路（攻略在荊襄與江東之間來回七趟）靠篇號分得出先後 */
 .section-extra {
   margin-left: auto;
-  font-size: 13px;
+  font-size: 12.5px;
   color: var(--muted);
   white-space: nowrap;
 }
@@ -1444,9 +2007,9 @@ select {
 }
 
 .stop-name {
-  margin: 16px 0 8px;
+  margin: 12px 0 10px;
   font-family: var(--sans);
-  font-size: 14px;
+  font-size: 13.5px;
   letter-spacing: 0.06em;
   color: var(--muted);
 
@@ -1457,11 +2020,17 @@ select {
 
 /* ── 配裝 ───────────────────────────────────────────── */
 
-.kit-cat {
+/*
+  選擇器帶上 h2 是為了贏過 `.panel h2`（同為 0,1,1，靠寫在後面），不是打字打多了——
+  分類標題要的是自己的字級與貼著計數丸的 gap，不是面板通用那組。
+*/
+h2.kit-cat {
   display: flex;
   align-items: center;
   gap: 12px;
   margin: 0 0 4px;
+  font-size: 21px;
+  letter-spacing: 0.1em;
 
   &::after {
     content: '';
@@ -1473,11 +2042,11 @@ select {
 }
 
 .count-pill {
-  padding: 1px 12px;
+  padding: 2px 10px;
   border-radius: 999px;
   background: var(--accent-bg);
   font-family: var(--sans);
-  font-size: 13px;
+  font-size: 12px;
   letter-spacing: 0.04em;
   color: var(--accent);
 }
@@ -1491,11 +2060,11 @@ select {
 }
 
 .kit {
-  padding: 16px 20px;
-  border: 1px solid var(--border);
+  padding: 15px 18px;
+  border: 1px solid rgba(169, 116, 75, 0.22);
   border-radius: 12px;
   /* 配裝那一頁的紙偏暖，跟冷底的煙靄分得開 */
-  background: linear-gradient(180deg, rgba(255, 253, 250, 0.92), rgba(250, 246, 240, 0.72));
+  background: linear-gradient(135deg, rgba(250, 245, 238, 0.9), rgba(255, 255, 255, 0.6));
 }
 
 .kit-head {
@@ -1512,21 +2081,23 @@ select {
   color: var(--text-h);
 }
 
+/* 特性用赭石深字：它是這件東西「附帶什麼」，跟下面那句「該怎麼用」是兩件事 */
 .kit-trait {
-  margin-top: 8px;
-  font-size: 15px;
-  color: var(--accent-2);
+  margin: 8px 0 0;
+  font-size: 14px;
+  color: var(--ochre-ink);
 }
 
 .kit-advice {
-  margin-top: 6px;
-  font-size: 15px;
+  margin: 6px 0 0;
+  font-size: 14.5px;
+  line-height: 1.85;
 }
 
 .kit-from {
-  margin-top: 8px;
+  margin: 8px 0 0;
   font-size: 13px;
-  color: var(--muted);
+  color: #8c7a68;
 }
 
 .kit-settled {
@@ -1535,32 +2106,75 @@ select {
   color: var(--muted);
 }
 
-/* 只涵蓋一半的表要說清楚缺什麼，但那不是壞消息，所以不用紅框 */
+/*
+  只涵蓋一半的表要說清楚缺什麼，但那不是壞消息，所以不用紅框。
+  配裝頁的紙是暖的，這條刻意留青碧不跟著換赭石——同色會被讀成同一段內容，
+  在暖底上它要是「另一個人在講話」才看得出是補充說明。
+*/
 .coverage {
-  margin-bottom: 24px;
-  padding: 14px 18px;
-  border-left: 3px solid var(--accent);
+  margin: 0 0 22px;
+  padding: 13px 18px;
+  border-left: 3px solid var(--celadon);
   border-radius: 0 10px 10px 0;
-  background: var(--accent-bg);
-  font-size: 15px;
+  background: linear-gradient(90deg, rgba(226, 240, 240, 0.9), rgba(226, 240, 240, 0.4));
+  font-size: 14px;
+  line-height: 1.8;
+  color: var(--celadon-ink);
+}
+
+/* 搜尋頁的命中計數是同一條，但那一頁本來就是藤紫，沒有「另一種聲音」的問題 */
+.page-search .coverage {
+  margin: 22px 0;
+  padding: 12px 18px;
+  border-left-color: var(--wisteria);
+  background: linear-gradient(90deg, rgba(237, 235, 245, 0.9), rgba(237, 235, 245, 0.4));
+  font-size: 14.5px;
+  color: var(--wisteria-ink);
+}
+
+/*
+  配裝表整頁的字往暖裡挪一階。逐條改 h1／h2／.lede／.kit-advice 也做得到，
+  但那是四個地方要記得一起改；換兩個變數就好。
+*/
+main.page-loadout {
+  --text: #5f5145;
+  --text-h: #3e2e22;
+
+  .panel {
+    padding: 24px 26px;
+    border-color: rgba(169, 116, 75, 0.24);
+    box-shadow: 0 12px 30px rgba(90, 66, 44, 0.06);
+  }
+
+  /* 篩選那張比分類卡再暖一階：它是操作區，要跟底下一長串內容分得開 */
+  .panel-filter {
+    padding: 20px 24px;
+    border-color: rgba(169, 116, 75, 0.3);
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.9), rgba(246, 238, 228, 0.66));
+    box-shadow: 0 12px 30px rgba(90, 66, 44, 0.07);
+  }
 }
 
 /* ── 事件卡 ─────────────────────────────────────────── */
 
+/*
+  卡中卡，底色用單一值不做玻璃紙——巢狀的 blur 疊起來會糊掉底下的煙靄。
+  左邊那條苔綠是「這是一件待辦」的記號，錯過就沒了的那種會把它換成胭脂。
+*/
 .event {
-  padding: 16px 20px;
-  margin-bottom: 10px;
-  border: 1px solid var(--border);
+  padding: 15px 17px;
+  margin-bottom: 9px;
+  border: 1px solid rgba(155, 181, 191, 0.42);
+  border-left: 3px solid var(--moss);
   border-radius: 12px;
-  background: var(--card);
-  -webkit-backdrop-filter: blur(7px);
-  backdrop-filter: blur(7px);
-  box-shadow: var(--shadow);
+  background: var(--card-flat);
+  box-shadow: 0 6px 18px rgba(45, 72, 89, 0.05);
 }
 
 /* 錯過就沒了：整張卡轉成胭脂霧底，不只是左邊那條線——這是全站最需要被看見的一種卡 */
 .event-missable {
-  border-left: 3px solid var(--rouge);
+  border-color: rgba(168, 87, 81, 0.26);
+  border-left-color: var(--rouge);
   background: linear-gradient(180deg, rgba(252, 240, 238, 0.94), rgba(247, 231, 229, 0.78));
 }
 
@@ -1574,7 +2188,7 @@ select {
 .event-check {
   width: 19px;
   height: 19px;
-  margin-top: 6px;
+  margin-top: 2px;
   /* 勾選框固定青碧，不跟著分頁換——「做完了」在每一頁都該是同一個顏色 */
   accent-color: var(--celadon);
   cursor: pointer;
@@ -1587,11 +2201,12 @@ select {
 
 .event-title {
   margin: 0;
-  font-size: 17px;
-  line-height: 1.6;
+  font-size: 16.5px;
+  line-height: 1.5;
 }
 
 .event-where {
+  margin: 4px 0 0;
   font-size: 13px;
   color: var(--muted);
 }
@@ -1601,13 +2216,14 @@ select {
   white-space: nowrap;
 }
 
+/* 左線比卡片那條淡一階：卡片說「這件事會錯過」，這一段說「錯過的後果是什麼」 */
 .event-warning {
-  margin-top: 10px;
-  padding: 8px 14px;
-  border-left: 3px solid var(--rouge);
-  border-radius: 0 8px 8px 0;
-  background: rgba(168, 87, 81, 0.14);
-  font-size: 15px;
+  margin: 10px 0 0;
+  padding: 7px 12px;
+  border-left: 3px solid #c08a84;
+  background: rgba(252, 240, 238, 0.9);
+  font-size: 13.5px;
+  line-height: 1.7;
   color: var(--rouge-ink);
 }
 
@@ -1642,36 +2258,42 @@ select {
   五種顏色是固定的（跟事件的性質綁在一起），不隨分頁換。
 */
 .tag {
-  padding: 2px 10px;
+  padding: 3px 12px;
   border-radius: 999px;
-  background: rgba(155, 181, 191, 0.18);
-  font-size: 12.5px;
-  color: var(--text);
+  background: rgba(155, 181, 191, 0.24);
+  font-size: 13px;
+  color: #5e7a88;
   white-space: nowrap;
 }
 
 .tag-danger {
-  background: rgba(168, 87, 81, 0.16);
+  background: rgba(168, 87, 81, 0.14);
   color: var(--rouge-ink);
 }
 
 .tag-good {
-  background: rgba(94, 138, 114, 0.18);
+  background: rgba(94, 138, 114, 0.2);
   color: var(--moss-ink);
 }
 
 /* 「重大抉擇」：這一頁存在的理由，要在一排標籤裡一眼看到 */
 .tag-kind {
-  background: rgba(122, 110, 156, 0.18);
+  background: rgba(122, 110, 156, 0.16);
   color: var(--wisteria-ink);
   font-weight: 500;
 }
 
 /* 路線是不可逆的，但也不是「壞事」——用青碧而不是紅色 */
 .tag-route {
-  background: rgba(63, 140, 147, 0.18);
+  background: rgba(63, 140, 147, 0.16);
   color: var(--celadon-ink);
-  font-weight: 500;
+  font-weight: 600;
+}
+
+/* 配裝表的「要先有什麼」：赭石，跟那一頁的紙同一支墨 */
+.tag-req {
+  background: rgba(169, 116, 75, 0.16);
+  color: var(--ochre-ink);
 }
 
 /* 條件與道德檢查點共用同一組狀態顏色——玩家看到的是同一件事：過了沒 */
@@ -1703,9 +2325,9 @@ select {
   gap: 8px;
 
   li {
-    padding: 10px 14px;
+    padding: 11px 14px;
     border-radius: 10px;
-    background: var(--bg-soft);
+    background: rgba(237, 243, 245, 0.8);
   }
 }
 
@@ -1719,17 +2341,17 @@ select {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 7px;
 }
 
 .choice-text {
-  font-size: 15px;
+  font-size: 14px;
   color: var(--text-h);
 }
 
 .choice-note {
-  margin-top: 4px;
-  font-size: 14px;
+  margin-top: 5px;
+  font-size: 13px;
   color: var(--muted);
 }
 
@@ -1779,10 +2401,10 @@ select {
   display: flex;
   justify-content: space-between;
   gap: 16px;
-  margin-top: 56px;
-  padding-top: 24px;
-  border-top: 1px solid var(--border);
-  font-size: 15px;
+  margin-top: 44px;
+  padding-top: 22px;
+  border-top: 1px solid rgba(155, 181, 191, 0.4);
+  font-size: 14.5px;
 
   a {
     max-width: 45%;
@@ -1795,19 +2417,37 @@ select {
 
 /* ── 搜尋 ───────────────────────────────────────────── */
 
+/* 這一頁只有一件事要做，標題與說明置中，視線自然落到底下那條搜尋條上 */
+main.page-search .page-head {
+  margin-bottom: 0;
+  text-align: center;
+
+  h1 {
+    margin: 0 0 12px;
+    font-size: 36px;
+  }
+
+  .lede {
+    margin: 0 auto 26px;
+    max-width: 56ch;
+    font-size: 15px;
+    line-height: 1.9;
+  }
+}
+
+/* 820px 的版心裡它就是滿版的膠囊，不再自己收成 560px */
 .search-bar {
   display: flex;
   align-items: center;
-  gap: 10px;
-  max-width: 560px;
-  margin: 0 auto 32px;
-  padding: 6px 6px 6px 20px;
-  border: 1px solid color-mix(in oklch, var(--wisteria), transparent 62%);
+  gap: 12px;
+  margin: 0 0 32px;
+  padding: 6px 8px 6px 20px;
+  border: 1px solid rgba(122, 110, 156, 0.34);
   border-radius: 999px;
-  background: var(--card);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.94), rgba(255, 255, 255, 0.76));
   -webkit-backdrop-filter: blur(7px);
   backdrop-filter: blur(7px);
-  box-shadow: var(--shadow);
+  box-shadow: 0 12px 32px rgba(58, 51, 82, 0.12);
 
   &:focus-within {
     border-color: var(--wisteria);
@@ -1815,8 +2455,8 @@ select {
 }
 
 .search-glyph {
-  font-size: 19px;
-  color: var(--muted);
+  font-size: 15px;
+  color: var(--wisteria);
 }
 
 .search-input {
@@ -1825,7 +2465,7 @@ select {
   font-size: 16px;
   flex: 1;
   min-width: 0;
-  padding: 10px 0;
+  padding: 9px 0;
   border: 0;
   background: none;
   color: var(--text-h);
@@ -1834,18 +2474,33 @@ select {
 
 .search-go {
   font: inherit;
-  font-size: 15px;
+  font-size: 14.5px;
   padding: 10px 22px;
   min-height: 44px;
   border: 0;
   border-radius: 999px;
-  background: var(--ink-deep);
-  color: #e9f3f6;
+  background: linear-gradient(135deg, #5f5583, #7a6e9c);
+  box-shadow: 0 6px 16px rgba(58, 51, 82, 0.28);
+  color: #f4f2fa;
   cursor: pointer;
 }
 
+/* 這一個 h2 在 .panel 外面，拿不到面板那條墨線，自己補一條 */
 .results-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
   margin: 32px 0 12px;
+  font-size: 20px;
+  letter-spacing: 0.1em;
+
+  &::after {
+    content: '';
+    flex: 1;
+    height: 2px;
+    border-radius: 2px;
+    background: linear-gradient(90deg, var(--page-ink), transparent);
+  }
 }
 
 .hit-list {
@@ -1853,14 +2508,14 @@ select {
   margin: 0;
   padding: 0;
   display: grid;
-  gap: 10px;
+  gap: 9px;
 }
 
 .hit {
-  padding: 14px 18px;
-  border: 1px solid var(--border);
+  padding: 14px 17px;
+  border: 1px solid rgba(155, 181, 191, 0.4);
   border-radius: 12px;
-  background: var(--bg-soft);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.92), rgba(253, 251, 247, 0.78));
 }
 
 .hit-head {
@@ -1879,8 +2534,9 @@ select {
 }
 
 .hit-text {
-  margin-top: 6px;
+  margin: 6px 0 0;
   font-size: 15px;
+  line-height: 1.95;
   /* 原文段落照登，裡面的換行是作者自己斷的，留著比較好讀 */
   white-space: pre-wrap;
 }

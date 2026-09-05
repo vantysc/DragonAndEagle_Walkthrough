@@ -220,8 +220,34 @@ function onReset(): void {
       進度存不進瀏覽器，關掉分頁就會不見：{{ progress.saveError }}
     </p>
 
-    <!-- 桌機分兩欄：左邊是設定與道德（釘著不動），右邊是眼前該做的事 -->
+    <!-- 桌機分兩欄：左邊是設定與道德（釘著不動），右邊是眼前該做的事；
+         四格總覽橫跨兩欄擺在最上面，它講的是整局，不屬於任何一欄 -->
     <div class="plan-grid">
+    <dl v-if="progress.plan" class="scoreboard">
+      <div>
+        <dt>已完成</dt>
+        <dd>{{ done }} / {{ total }}</dd>
+      </div>
+      <div>
+        <dt>目前位置</dt>
+        <dd>{{ position.region || '還沒開始' }}</dd>
+      </div>
+      <div>
+        <dt>道德</dt>
+        <!-- 四格裡只有這一格是會被檢查點卡住的數字，用霞光的金色挑出來 -->
+        <dd class="score-morality">{{ progress.plan.morality.currentMorality ?? '未填' }}</dd>
+      </div>
+      <div>
+        <dt>下一個檢查點</dt>
+        <dd class="score-line">
+          {{ progress.plan.morality.next?.checkpoint.target ?? '走完了' }}
+          <template v-if="progress.plan.morality.next">
+            ・{{ progress.plan.morality.next.checkpoint.label }}
+          </template>
+        </dd>
+      </div>
+    </dl>
+
     <div class="plan-side">
     <details class="panel" :open="setupOpen">
       <summary class="panel-title">存檔設定</summary>
@@ -339,31 +365,6 @@ function onReset(): void {
     <p v-else-if="!progress.plan" class="status">讀取中…</p>
 
     <template v-else>
-      <dl class="scoreboard">
-        <div>
-          <dt>已完成</dt>
-          <dd>{{ done }} / {{ total }}</dd>
-        </div>
-        <div>
-          <dt>目前位置</dt>
-          <dd>{{ position.region || '還沒開始' }}</dd>
-        </div>
-        <div>
-          <dt>道德</dt>
-          <!-- 四格裡只有這一格是會被檢查點卡住的數字，用霞光的金色挑出來 -->
-          <dd class="score-morality">{{ progress.plan.morality.currentMorality ?? '未填' }}</dd>
-        </div>
-        <div>
-          <dt>下一個檢查點</dt>
-          <dd class="score-line">
-            {{ progress.plan.morality.next?.checkpoint.target ?? '走完了' }}
-            <template v-if="progress.plan.morality.next">
-              ・{{ progress.plan.morality.next.checkpoint.label }}
-            </template>
-          </dd>
-        </div>
-      </dl>
-
       <section v-if="hasMissableWarning" class="panel panel-danger">
         <h2>錯過警告</h2>
 

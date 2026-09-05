@@ -92,7 +92,7 @@ onUnmounted(() => stopScrolling())
       東西剛好被篩掉。
     </p>
 
-    <div class="panel">
+    <div class="panel panel-filter">
       <div class="field">
         <span class="field-label">路線</span>
         <label class="choice-chip">
@@ -141,7 +141,9 @@ onUnmounted(() => stopScrolling())
               <span v-for="known in entry.item.routes" :key="known" class="tag tag-route">
                 {{ known }}
               </span>
-              <span v-for="need in entry.item.requires" :key="need" class="tag">{{ need }}</span>
+              <span v-for="need in entry.item.requires" :key="need" class="tag tag-req">
+                {{ need }}
+              </span>
             </p>
 
             <p v-if="entry.item.trait" class="kit-trait">

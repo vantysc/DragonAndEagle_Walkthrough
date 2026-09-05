@@ -63,23 +63,11 @@ onUnmounted(() => stopScrolling())
     <p v-else-if="error" class="status status-error">讀不到第 {{ current }} 篇：{{ error }}</p>
 
     <template v-else-if="article">
-      <header class="page-head">
-        <p class="eyebrow">第 {{ current }} 篇</p>
-        <h1>{{ article.title }}</h1>
-        <p class="sources">
-          <a v-if="article.sourceUrl" :href="article.sourceUrl" rel="noreferrer" target="_blank">
-            知乎原文
-          </a>
-          <a v-if="article.bilibiliUrl" :href="article.bilibiliUrl" rel="noreferrer" target="_blank">
-            B 站
-          </a>
-          <span>{{ article.imageCount }} 張圖</span>
-        </p>
-      </header>
-
       <div class="article-grid">
-        <!-- 桌機把地點釘在左邊跟著正文走；窄螢幕改用下面那排膠囊 -->
+        <!-- 桌機把地點釘在左邊跟著正文走；窄螢幕改用紙裡那排膠囊 -->
         <nav v-if="locations.length" class="side-toc" aria-label="地點">
+          <p class="side-toc-label">本篇地點</p>
+
           <!-- 標的是「跳到哪」而不是「捲到哪」，所以看 route.hash 就夠，不引 scroll-spy -->
           <a
             v-for="location in locations"
@@ -91,8 +79,29 @@ onUnmounted(() => stopScrolling())
           </a>
         </nav>
 
-        <div>
+        <!-- 篇號、標題、來源與正文同在一張紙上：它們是同一篇文章，不該被紙的邊界切開 -->
+        <div class="paper">
+          <header class="page-head">
+            <p class="eyebrow">第 {{ current }} 篇</p>
+            <h1>{{ article.title }}</h1>
+            <p class="sources">
+              <a v-if="article.sourceUrl" :href="article.sourceUrl" rel="noreferrer" target="_blank">
+                知乎原文
+              </a>
+              <a
+                v-if="article.bilibiliUrl"
+                :href="article.bilibiliUrl"
+                rel="noreferrer"
+                target="_blank"
+              >
+                B 站
+              </a>
+              <span>{{ article.imageCount }} 張圖</span>
+            </p>
+          </header>
+
           <nav v-if="locations.length" class="toc" aria-label="地點">
+            <span class="toc-label">跳到</span>
             <a v-for="location in locations" :key="location.id" :href="`#${location.id}`">
               {{ location.text }}
             </a>
