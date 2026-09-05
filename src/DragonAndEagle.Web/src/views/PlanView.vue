@@ -280,31 +280,45 @@ function onReset(): void {
 
       <div v-if="progress.knownRoutes.length" class="field">
         <span class="field-label">已選路線</span>
-        <label v-for="route in progress.knownRoutes" :key="route" class="choice-chip">
-          <input
-            type="checkbox"
-            :checked="progress.save.routes.includes(route)"
-            @change="progress.toggleRoute(route)"
-          />
-          {{ route }}
-        </label>
+        <!-- 膠囊要包一層：直接掛在 .field 底下會被 .field > label 的 display:block 撐成整行 -->
+        <div class="chip-row">
+          <label v-for="route in progress.knownRoutes" :key="route" class="choice-chip">
+            <input
+              type="checkbox"
+              :checked="progress.save.routes.includes(route)"
+              @change="progress.toggleRoute(route)"
+            />
+            {{ route }}
+          </label>
+        </div>
         <p class="hint">都不選就兩邊都列出來——分岔多半在中期，還沒選定前不該先藏掉。</p>
       </div>
 
-      <div v-if="progress.knownUnlocks.length" class="field">
-        <span class="field-label">你走的分歧</span>
-        <label v-for="unlock in progress.knownUnlocks" :key="unlock" class="choice-chip">
-          <input
-            type="checkbox"
-            :checked="progress.save.unlocks.includes(unlock)"
-            @change="progress.toggleUnlock(unlock)"
-          />
-          {{ unlock }}
-        </label>
+      <!--
+        分歧有幾十個，攤開來側欄會比右邊整排事件還長。收起來只佔一行，勾過幾個掛在標題右邊
+        ——收著也知道自己選了什麼，不用展開確認。
+      -->
+      <details v-if="progress.knownUnlocks.length" class="field field-fold">
+        <summary>
+          你走的分歧
+          <span v-if="progress.save.unlocks.length" class="fold-count">
+            已選 {{ progress.save.unlocks.length }}
+          </span>
+        </summary>
+        <div class="chip-row">
+          <label v-for="unlock in progress.knownUnlocks" :key="unlock" class="choice-chip">
+            <input
+              type="checkbox"
+              :checked="progress.save.unlocks.includes(unlock)"
+              @change="progress.toggleUnlock(unlock)"
+            />
+            {{ unlock }}
+          </label>
+        </div>
         <p class="hint">
           有些選擇要隔幾篇才看得出差別——勾了之後，受影響的道德檢查點會自己改成你這條線該對的數字。
         </p>
-      </div>
+      </details>
 
       <div class="field">
         <span class="field-label">目前屬性</span>
@@ -447,12 +461,11 @@ function onReset(): void {
       <section class="panel">
         <h2>接下來</h2>
 
-        <p v-if="skipped.length" class="field">
-          <label class="choice-chip skipped-toggle">
-            <input v-model="includeSkipped" type="checkbox" />
-            連你目前位置之前沒勾的 {{ skipped.length }} 件一起顯示
-          </label>
-        </p>
+        <!-- 這是開關不是選項，所以是原生 checkbox 而不是膠囊——照參照檔 2b -->
+        <label v-if="skipped.length" class="check-line skipped-toggle">
+          <input v-model="includeSkipped" type="checkbox" />
+          連你目前位置之前沒勾的 {{ skipped.length }} 件一起顯示
+        </label>
 
         <p v-if="!worthShowing.length" class="status">這周目該做的都勾完了。</p>
 

@@ -40,6 +40,16 @@ function respondWith(entries: LoadoutEntry[], vocabulary: Vocabulary = { routes:
 /** 只看列出來的品名。整頁 text() 會掃到說明文字裡舉例的裝備名，掃出假的命中。 */
 const listed = (wrapper: VueWrapper) => wrapper.findAll('.kit-name').map((n) => n.text())
 
+/** 路線膠囊也是 checkbox，所以這兩個開關都要指名道姓地取，不能用 input[type=checkbox]。 */
+const endgameToggle = (wrapper: VueWrapper) => wrapper.get('.check-line input')
+
+function routeChip(wrapper: VueWrapper, route: string) {
+  const chip = wrapper.findAll('.choice-chip').find((c) => c.text() === route)
+  if (!chip) throw new Error(`畫面上沒有「${route}」這顆路線膠囊`)
+
+  return chip.get('input')
+}
+
 async function render(query = '') {
   const router = createRouter({ history: createMemoryHistory(), routes })
   await router.push(`/loadout${query}`)
@@ -93,11 +103,11 @@ describe('配裝表', () => {
     const wrapper = await render()
     expect(listed(wrapper)).toEqual(['細斟北斗劍法'])
 
-    await wrapper.get('input[type="checkbox"]').setValue(false)
+    await endgameToggle(wrapper).setValue(false)
     expect(listed(wrapper)).toEqual(['細斟北斗劍法', '大夏劍'])
   })
 
-  it('選了路線就只留通用的加那條線專屬的', async () => {
+  it('選了路線就只留通用的加那幾條線專屬的', async () => {
     respondWith(
       [
         entry({ id: '羽衣寶典', routes: ['羽衣線'] }),
@@ -109,9 +119,12 @@ describe('配裝表', () => {
     const wrapper = await render()
     expect(listed(wrapper)).toEqual(['羽衣寶典', '細斟北斗劍法'])
 
-    await wrapper.get<HTMLSelectElement>('#route-filter').setValue('江湖線')
-
+    await routeChip(wrapper, '江湖線').setValue(true)
     expect(listed(wrapper)).toEqual(['細斟北斗劍法'])
+
+    // 複選是聯集，不是交集——同時比兩條線的人要兩邊的東西都看得到
+    await routeChip(wrapper, '羽衣線').setValue(true)
+    expect(listed(wrapper)).toEqual(['羽衣寶典', '細斟北斗劍法'])
   })
 
   it('整類被篩光要講出來，不要留一片沉默的空白', async () => {
@@ -125,7 +138,7 @@ describe('配裝表', () => {
     const wrapper = await render()
     expect(wrapper.get('.coverage').text()).toContain('特性')
 
-    await wrapper.get('input[type="checkbox"]').setValue(false)
+    await endgameToggle(wrapper).setValue(false)
     expect(wrapper.findAll('.coverage')).toHaveLength(0)
   })
 
@@ -145,7 +158,7 @@ describe('配裝表', () => {
     const wrapper = await render(`?q=${encodeURIComponent('大夏劍')}`)
 
     expect(listed(wrapper)).toEqual(['大夏劍'])
-    expect(wrapper.get('input[type="checkbox"]').element).toHaveProperty('checked', false)
+    expect(endgameToggle(wrapper).element).toHaveProperty('checked', false)
   })
 
   it('讀不到就說讀不到，不要留白畫面', async () => {

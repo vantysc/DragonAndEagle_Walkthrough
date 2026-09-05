@@ -1037,7 +1037,8 @@ main:has(.hero) {
   font-family: var(--heading);
   font-size: 21px;
   font-weight: 600;
-  line-height: 1.5;
+  /* 52(padding)+16(gap)+13.2(序號)+29.4(這行)+26.8(說明)+2(邊) = 139，對上參照檔 */
+  line-height: 1.4;
   letter-spacing: 0.08em;
   color: var(--text-h);
 
@@ -1176,8 +1177,10 @@ main:has(.hero) {
     border-right: 1px solid rgba(155, 181, 191, 0.34);
   }
 
+  /* 兩行都要自己寫 line-height，繼承 body 的 2 會讓整條從 107px 漲到 129px */
   dt {
     font-size: 12.5px;
+    line-height: 1.4;
     letter-spacing: 0.14em;
     color: var(--muted);
   }
@@ -1186,6 +1189,7 @@ main:has(.hero) {
     margin: 6px 0 0;
     font-family: var(--heading);
     font-size: 26px;
+    line-height: 1.46;
     color: var(--text-h);
   }
 
@@ -1627,7 +1631,8 @@ main:has(.hero) {
     font-size: 17px;
   }
 
-  > details > summary {
+  /* 面板裡的「還有更多」收合條。分歧那一欄有自己的標籤樣式，別把它也染成連結色 */
+  > details:not(.field-fold) > summary {
     cursor: pointer;
     color: var(--accent);
   }
@@ -1696,11 +1701,15 @@ details:not([open]) > .panel-title::after {
 .field {
   margin-bottom: 16px;
 
-  /* label 貼著一個輸入框，field-label 領著一排膠囊——後者多 2px 才不會黏在膠囊上 */
+  /*
+   * label 貼著一個輸入框，field-label 領著一排膠囊——後者多 2px 才不會黏在膠囊上。
+   * 兩個都要自己寫 line-height：繼承 body 的 2，一行 13px 的字會佔掉 26px。
+   */
   > label {
     display: block;
     margin-bottom: 7px;
     font-size: 13px;
+    line-height: 1.5;
     color: var(--label-ink);
   }
 
@@ -1708,8 +1717,67 @@ details:not([open]) > .panel-title::after {
     display: block;
     margin-bottom: 9px;
     font-size: 13px;
+    line-height: 1.5;
     color: var(--label-ink);
   }
+}
+
+/*
+ * 膠囊列。這層容器是必要的，不是為了排版而已：膠囊本身是 <label>，直接掛在 .field
+ * 底下會被 `.field > label{display:block}`（0,1,1）壓過 .choice-chip 的 inline-flex
+ * （0,1,0），每顆膠囊就撐成整行寬。參照檔同樣包一層 flex。
+ */
+.chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+/*
+ * 分歧選項有幾十個，攤開來會把側欄拉得比右邊那整排事件還長。收起來當一行，
+ * 標題右邊掛「已選 N」——收著也知道自己勾過什麼，不必展開確認。
+ */
+.field-fold {
+  > summary {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 9px;
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--label-ink);
+    cursor: pointer;
+
+    /* display:flex 會把預設的小三角吃掉，自己畫一個 */
+    &::after {
+      margin-left: auto;
+      content: '▾';
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+      border-radius: 4px;
+    }
+  }
+
+  &:not([open]) > summary {
+    margin-bottom: 0;
+
+    &::after {
+      content: '▸';
+    }
+  }
+}
+
+.fold-count {
+  padding: 1px 9px;
+  border-radius: 999px;
+  background: var(--accent-bg);
+  font-size: 12px;
+  color: var(--accent);
 }
 
 /* 輸入框不做玻璃紙——可以打字的地方要看得出是凹進去的，跟卡片分得開 */
@@ -1720,6 +1788,11 @@ select {
   box-sizing: border-box;
   font: inherit;
   font-size: 15px;
+  /*
+   * font: inherit 會把 body 那個算好的 34px 行高一起搬進來，font-size 只改字級不改行高，
+   * 於是欄位高 54px。參照檔的 body 沒設行高，同一個欄位是 41px。
+   */
+  line-height: 1.4;
   padding: 9px 12px;
   border: 1px solid var(--field-border);
   border-radius: 9px;
@@ -1778,15 +1851,14 @@ select {
   透明邊框先佔位，選中時只換顏色，膠囊不會跳動。
 */
 /*
- * 只有 /plan 在用——那裡的路線與分歧都是複選，一排膠囊看得到全部的選項。
- * 配裝表的路線是單選，已經換成下拉選單，所以這裡不再分頁配色。
+ * 路線與分歧的膠囊，一律複選：都不勾就是「不篩」。間距交給 .chip-row 的 gap，
+ * 這裡不寫 margin——膠囊自己帶 margin 的話，換行後上下會多出一截。
  */
 .choice-chip {
   position: relative;
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  margin: 0 7px 7px 0;
   padding: 6px 13px;
   /* 參照檔的 body 沒設 line-height，我們是 17px/2——不寫死的話 13px 的字會佔掉 26px */
   line-height: 1.5;
@@ -1822,6 +1894,28 @@ select {
   &:has(input:focus-visible) {
     outline: 2px solid var(--accent);
     outline-offset: 2px;
+  }
+}
+
+/* 配裝表那一頁的紙是暖的，膠囊跟著換赭石，尺寸照參照檔 2c 大一階 */
+.page-loadout {
+  .chip-row {
+    gap: 8px;
+  }
+
+  .choice-chip {
+    padding: 7px 15px;
+    background: rgba(255, 255, 255, 0.72);
+    border-color: rgba(169, 116, 75, 0.3);
+    font-size: 13.5px;
+    color: #6e5a48;
+
+    &:has(input:checked) {
+      background: linear-gradient(135deg, #8a5c39, #a9744b);
+      border-color: #8a5c39;
+      box-shadow: 0 4px 12px rgba(90, 66, 44, 0.24);
+      color: #fbf6ef;
+    }
   }
 }
 
@@ -2154,28 +2248,32 @@ main.page-loadout {
     background: linear-gradient(180deg, rgba(255, 255, 255, 0.9), rgba(246, 238, 228, 0.66));
     box-shadow: 0 12px 30px rgba(90, 66, 44, 0.07);
 
-    /* 這裡的版心是 1000px，select 那條 width:100% 是給 320px 側欄寫的，會拉成一整條 */
-    select {
-      max-width: 260px;
+    /* 「路線」兩個字不要黏著膠囊，參照檔 2c 在這裡留 11px */
+    .field-label {
+      margin-bottom: 11px;
     }
 
-    /* 底下就接「只看終局配置」，它自己帶 16px，這裡再留 16px 會變成兩倍 */
+    /* 底下就接「只看終局配置」，那一行自己帶 16px，這裡再留 16px 會變成兩倍 */
     .field {
       margin-bottom: 0;
+    }
+
+    .check-line {
+      margin-top: 16px;
     }
   }
 }
 
 /*
- * 「只看終局配置」是一個開關，不是一顆可以挑的膠囊——照參照檔 2c 用原生 checkbox，
- * 讓它跟上面的路線下拉一樣，一眼看得出是「單一設定」而不是多選清單裡的一項。
+ * 一行一個開關（不是選項，所以不做成膠囊）。上下留白交給用它的地方——配裝表那顆
+ * 接在膠囊列下面、待辦那顆夾在標題與清單之間，兩邊要的間距本來就不一樣。
  */
 .check-line {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-top: 16px;
   font-size: 13.5px;
+  line-height: 1.5;
   color: var(--label-ink);
   cursor: pointer;
 
@@ -2184,6 +2282,15 @@ main.page-loadout {
     height: 16px;
     margin: 0;
     accent-color: var(--page-ink);
+  }
+}
+
+.skipped-toggle {
+  margin: 12px 0 18px;
+
+  /* 底下整排事件的勾選框是青碧的，這顆是同一件事的開關，跟著青碧而不是頁面主墨 */
+  input {
+    accent-color: var(--celadon);
   }
 }
 
@@ -2203,11 +2310,13 @@ main.page-loadout {
   box-shadow: 0 6px 18px rgba(45, 72, 89, 0.05);
 }
 
-/* 錯過就沒了：整張卡轉成胭脂霧底，不只是左邊那條線——這是全站最需要被看見的一種卡 */
+/*
+ * 錯過就沒了，所以左邊那條線換成胭脂——但底維持白的。警告卡本身已經是胭脂霧底，
+ * 裡面的事件卡再染一次，三層（警告卡→事件→那句提醒）就疊成一片紅，中間那張看不見了。
+ */
 .event-missable {
   border-color: rgba(168, 87, 81, 0.26);
   border-left-color: var(--rouge);
-  background: linear-gradient(180deg, rgba(252, 240, 238, 0.94), rgba(247, 231, 229, 0.78));
 }
 
 .event-top {
@@ -2359,6 +2468,10 @@ main.page-loadout {
   li {
     padding: 11px 14px;
     border-radius: 10px;
+  }
+
+  /* 排除推薦的那個，不然 .choices li（0,1,1）會把 .choice-recommended（0,1,0）的苔綠蓋掉 */
+  li:not(.choice-recommended) {
     background: rgba(237, 243, 245, 0.8);
   }
 }

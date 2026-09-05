@@ -15,8 +15,8 @@ const knownRoutes = computed(() => vocabulary.value?.routes ?? [])
 const url = useRoute()
 const asked = computed(() => String(url.query.q ?? '').trim())
 
-/** 空字串是「不分路線，全部列出來」。 */
-const route = ref('')
+/** 空陣列是「不分路線，全部列出來」。可以同時挑幾條——比一週目走得到的還多也無所謂。 */
+const picked = ref<string[]>([])
 
 // 使用者要的是「這週目最後該帶什麼」，所以預設就是終局那一份；過渡期的東西要自己打開。
 // 但從搜尋過來時不能這樣：命中的若是過渡期的東西，落地會是一片空白，看起來像搜尋在騙人。
@@ -27,7 +27,9 @@ const shown = computed(() =>
     ({ item }) =>
       (!endgameOnly.value || item.endgame) &&
       // 通用的東西不管選哪條線都要留著
-      (route.value === '' || item.routes.length === 0 || item.routes.includes(route.value)),
+      (picked.value.length === 0 ||
+        item.routes.length === 0 ||
+        item.routes.some((known) => picked.value.includes(known))),
   ),
 )
 
@@ -93,14 +95,16 @@ onUnmounted(() => stopScrolling())
     </p>
 
     <div class="panel panel-filter">
-      <!-- 一次只走得了一條線，所以是下拉選單而不是一排膠囊——膠囊看起來像可以複選 -->
-      <div class="field">
-        <label for="route-filter">路線</label>
-        <select id="route-filter" v-model="route">
-          <option value="">不分路線</option>
-          <option v-for="known in knownRoutes" :key="known" :value="known">{{ known }}</option>
-        </select>
-        <p class="hint">選了之後只留通用的，加上那條線專屬的。</p>
+      <div v-if="knownRoutes.length" class="field">
+        <span class="field-label">路線</span>
+        <!-- 膠囊要包一層，不然會被 .field > label 的 display:block 撐成整行 -->
+        <div class="chip-row">
+          <label v-for="known in knownRoutes" :key="known" class="choice-chip">
+            <input v-model="picked" type="checkbox" :value="known" />
+            {{ known }}
+          </label>
+        </div>
+        <p class="hint">都不選就全部列出來；選了之後只留通用的，加上那幾條線專屬的。</p>
       </div>
 
       <label class="check-line">
