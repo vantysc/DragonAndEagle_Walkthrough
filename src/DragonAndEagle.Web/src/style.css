@@ -979,10 +979,14 @@ main:has(.hero) {
   }
 }
 
+/*
+ * 不寫 height:100%。<li> 是 grid item、預設 stretch 到整列高，<a> 再撐滿的話，
+ * 說明折成兩行的那張會把同一列另一張也拉高，內容卻只有一行——看起來就是卡片互相蓋到。
+ * 讓每張卡就是它自己的內容高（一行說明＝139px，對上參照檔）。
+ */
 .home-card {
   display: grid;
   gap: 8px;
-  height: 100%;
   padding: 26px 28px;
   border: 1px solid var(--border);
   border-radius: 16px;
@@ -1573,8 +1577,18 @@ main:has(.hero) {
 
     .panel-title {
       justify-content: flex-end;
-      font-size: 12.5px;
-      color: var(--accent);
+
+      /* 縮成靠右的一行記號：標題不撐開，後面那條墨線也收掉 */
+      > h2 {
+        flex: none;
+        font-size: 12.5px;
+        letter-spacing: normal;
+        color: var(--accent);
+
+        &::after {
+          display: none;
+        }
+      }
 
       /* 這裡貼著標題當一個記號用，不是桌機那種靠右的「▾ 收起」 */
       &::after {
@@ -1583,12 +1597,8 @@ main:has(.hero) {
       }
     }
 
-    details:not([open]) > .panel-title {
-      margin-bottom: 0;
-
-      &::after {
-        content: '▸';
-      }
+    details:not([open]) > .panel-title::after {
+      content: '▸';
     }
   }
 }
@@ -1668,27 +1678,36 @@ main:has(.hero) {
 */
 .panel-title {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   gap: 8px;
-  margin-bottom: 18px;
   cursor: pointer;
-  font-family: var(--heading);
-  font-size: 17px;
-  letter-spacing: 0.08em;
-  color: var(--text-h);
+
+  /*
+   * 標題就是裡面那顆 h2，跟「道德」那幾張卡長一樣：19px、後面拖一條由深到淺的墨線。
+   * summary 自己不留下緣空白——h2 已經帶了 16px，兩邊都留會變成兩倍。
+   */
+  > h2 {
+    flex: 1;
+  }
 
   &::after {
     content: '▾ 收起';
     margin-left: auto;
-    font-family: var(--sans);
     font-size: 12px;
     letter-spacing: normal;
     color: var(--muted);
   }
 }
 
-details:not([open]) > .panel-title::after {
-  content: '▸ 展開';
+details:not([open]) > .panel-title {
+  &::after {
+    content: '▸ 展開';
+  }
+
+  /* 收起來時底下沒有東西要隔開，h2 那 16px 會變成卡片下緣一截空白 */
+  > h2 {
+    margin-bottom: 0;
+  }
 }
 
 .hint {

@@ -250,7 +250,7 @@ function onReset(): void {
 
     <div class="plan-side">
     <details class="panel" :open="setupOpen">
-      <summary class="panel-title">存檔設定</summary>
+      <summary class="panel-title"><h2>存檔設定</h2></summary>
 
       <div class="field">
         <label for="playthrough">第幾周目</label>
@@ -278,8 +278,14 @@ function onReset(): void {
         </select>
       </div>
 
-      <div v-if="progress.knownRoutes.length" class="field">
-        <span class="field-label">已選路線</span>
+      <!-- 預設攤開：路線是這張表最先要填的一格，收著會讓人以為沒得選 -->
+      <details v-if="progress.knownRoutes.length" class="field field-fold" open>
+        <summary>
+          已選路線
+          <span v-if="progress.save.routes.length" class="fold-count">
+            已選 {{ progress.save.routes.length }}
+          </span>
+        </summary>
         <!-- 膠囊要包一層：直接掛在 .field 底下會被 .field > label 的 display:block 撐成整行 -->
         <div class="chip-row">
           <label v-for="route in progress.knownRoutes" :key="route" class="choice-chip">
@@ -292,7 +298,7 @@ function onReset(): void {
           </label>
         </div>
         <p class="hint">都不選就兩邊都列出來——分岔多半在中期，還沒選定前不該先藏掉。</p>
-      </div>
+      </details>
 
       <!--
         分歧有幾十個，攤開來側欄會比右邊整排事件還長。收起來只佔一行，勾過幾個掛在標題右邊
@@ -580,7 +586,9 @@ function onReset(): void {
       </section>
 
       <details v-if="progress.completed.length" class="panel">
-        <summary class="panel-title">已完成（{{ progress.completed.length }}）</summary>
+        <summary class="panel-title">
+          <h2>已完成（{{ progress.completed.length }}）</h2>
+        </summary>
         <ul class="done-list">
           <li v-for="entry in progress.completed" :key="entry.id">
             <label>
@@ -592,7 +600,9 @@ function onReset(): void {
       </details>
 
       <details v-if="excludedByReason.length" class="panel">
-        <summary class="panel-title">本周目拿不到（{{ progress.plan.excluded.length }}）</summary>
+        <summary class="panel-title">
+          <h2>本周目拿不到（{{ progress.plan.excluded.length }}）</h2>
+        </summary>
         <p class="hint">不是靜靜濾掉：攻略寫了但你這裡沒有的，原因列在這。</p>
         <div v-for="[reason, group] in excludedByReason" :key="reason">
           <h3>{{ reasonLabels[reason] }}（{{ group.titles.length }}）</h3>
