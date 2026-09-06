@@ -476,6 +476,100 @@ public class GuideDataValidatorTests
         Assert.That(GuideDataValidator.Validate(dataset), Has.One.Contains("羽衣缐"));
     }
 
+    private static WuxueEntry Wuxue(
+        string id,
+        int? stars = 5,
+        int? power = 200,
+        string[]? requires = null,
+        int page = 1,
+        bool implemented = true) =>
+        new()
+        {
+            Id = id,
+            Category = WuxueCategory.劍法,
+            Page = page,
+            Stars = stars,
+            Power = power,
+            Requires = requires ?? [],
+            Source = "測試用",
+            Implemented = implemented,
+        };
+
+    private static GuideDataset WithWuxue(params WuxueEntry[] wuxue) =>
+        new([GuideEventBuilder.An("a01-01").At(10)], [], GuideVocabulary.Empty) { Wuxue = wuxue };
+
+    [Test]
+    public void 正常的武學資料沒有問題()
+    {
+        Assert.That(GuideDataValidator.Validate(WithWuxue(Wuxue("太玄劍法", requires: ["劍法≥180", "悟性<5"]))), Is.Empty);
+    }
+
+    [Test]
+    public void 武學重複時會被抓出來()
+    {
+        // 一頁一個檔，最容易犯的錯是同一列謄兩次（分類跨頁時前一頁的尾巴又抄了一次）
+        var dataset = WithWuxue(Wuxue("太玄劍法", page: 3), Wuxue("太玄劍法", page: 4));
+
+        Assert.That(GuideDataValidator.Validate(dataset), Has.One.Contains("太玄劍法").And.One.Contains("重複"));
+    }
+
+    [Test]
+    public void 星級超出範圍時會被抓出來()
+    {
+        // 原表只到 10。看到 50 多半是把威力那欄看串行了。
+        var dataset = WithWuxue(Wuxue("太玄劍法", stars: 50));
+
+        Assert.That(GuideDataValidator.Validate(dataset), Has.One.Contains("太玄劍法").And.One.Contains("50"));
+    }
+
+    [Test]
+    public void 已實裝卻沒有星級或威力時會被抓出來()
+    {
+        // 心法的威力是 0 而不是留空。留空代表那一格根本沒謄，列表頁只會顯示一個「—」，
+        // 看起來跟心法一模一樣——沒有這條就查不出來。
+        var dataset = WithWuxue(Wuxue("太玄劍法", stars: null, power: null));
+
+        Assert.That(GuideDataValidator.Validate(dataset), Has.Exactly(2).Contains("太玄劍法"));
+    }
+
+    [Test]
+    public void 未實裝的那幾部不必有星級與威力()
+    {
+        // 整列都是「?」的那種。反過來羅雀步是未實裝卻有完整數據，所以不能倒過來要求它留空。
+        var dataset = WithWuxue(
+            Wuxue("凌雁功", stars: null, power: null, implemented: false),
+            Wuxue("羅雀步", stars: 6, power: 0, implemented: false));
+
+        Assert.That(GuideDataValidator.Validate(dataset), Is.Empty);
+    }
+
+    [Test]
+    public void 武學的條件打壞比較式時會被抓出來()
+    {
+        // 「劍法≥16O」——O 是英文字母。只差一個字，那部武學就永遠算不進「目前可學」。
+        var dataset = WithWuxue(Wuxue("太玄劍法", requires: ["劍法≥16O"]));
+
+        Assert.That(GuideDataValidator.Validate(dataset), Has.One.Contains("劍法≥16O"));
+    }
+
+    [Test]
+    public void 沒有數值的前提不會被誤報()
+    {
+        // 跟配裝表刻意不同：這一欄本來就混了兩種寫法，「特性·佛家根基」是合法內容，
+        // 不是打錯的「佛家根基≥1」。沒有比較符號就當它是敘述，照登不算帳。
+        var dataset = WithWuxue(Wuxue("易筋經", requires: ["特性·佛家根基", "限女子修煉", "臂力30"]));
+
+        Assert.That(GuideDataValidator.Validate(dataset), Is.Empty);
+    }
+
+    [Test]
+    public void 武學頁碼超出原表範圍時會被抓出來()
+    {
+        var dataset = WithWuxue(Wuxue("太玄劍法", page: 28));
+
+        Assert.That(GuideDataValidator.Validate(dataset), Has.One.Contains("28"));
+    }
+
     [Test]
     public void EnsureValid_把所有問題一次列在例外訊息裡()
     {

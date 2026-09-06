@@ -26,6 +26,15 @@ public sealed record GuideDataset(
     /// </remarks>
     public IReadOnlyList<LoadoutItem> Loadout { get; init; } = [];
 
+    /// <summary>
+    /// 武學圖鑑：全部 375 部，含遊戲裡拿不到的那 26 部。
+    /// </summary>
+    /// <remarks>
+    /// 跟 <see cref="Loadout"/> 分開是刻意的——配裝是終局策展清單，圖鑑是查得到每一部的
+    /// 全集，兩者回答的問題不同。走 init 屬性的理由同上：多數測試不在乎它。
+    /// </remarks>
+    public IReadOnlyList<WuxueEntry> Wuxue { get; init; } = [];
+
     /// <summary>依攻略建議的執行順序排好的事件。</summary>
     public IReadOnlyList<GuideEvent> InOrder => field ??= [.. Events.OrderBy(e => e.Order)];
 

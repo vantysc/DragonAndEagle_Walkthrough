@@ -1258,6 +1258,91 @@ public class ShippedGuideDataTests
     }
 
     [Test]
+    public void 武學圖鑑每一類的筆數都對得上封面那張表()
+    {
+        // 這是唯一抓得到「整列漏謄」的網子。原表是 27 張截圖、375 列，逐列謄的過程中
+        // 少抄一行不會有任何一條驗證規則紅——剩下的 374 筆每一筆都還是合法的。
+        // 封面那張表自己列了每一類的總數，拿它當外部對照：某一類少 1，就是那一類橫跨的
+        // 那幾頁裡有一列沒進來，回去對那幾張圖。
+        var counts = Dataset.Wuxue
+            .GroupBy(w => w.Category)
+            .ToDictionary(g => g.Key, g => g.Count());
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(counts, Is.EqualTo(new Dictionary<WuxueCategory, int>
+            {
+                [WuxueCategory.劍法] = 66,
+                [WuxueCategory.刀法] = 28,
+                [WuxueCategory.棍法] = 23,
+                [WuxueCategory.拳掌] = 55,
+                [WuxueCategory.指法] = 26,
+                [WuxueCategory.特殊] = 41,
+                [WuxueCategory.音律] = 16,
+                [WuxueCategory.暗器] = 25,
+                [WuxueCategory.功法] = 77,
+                [WuxueCategory.絕學] = 18,
+            }));
+
+            Assert.That(Dataset.Wuxue, Has.Count.EqualTo(375));
+            Assert.That(Dataset.Wuxue.Count(w => !w.Implemented), Is.EqualTo(26), "未實裝的部數");
+
+            // 27 張圖一張一個檔，每一頁都得有東西。整個檔案漏掉的話上面那幾條也會紅，
+            // 但這一條直接說得出是第幾頁。
+            Assert.That(
+                Dataset.Wuxue.Select(w => w.Page).Distinct().OrderBy(p => p),
+                Is.EqualTo(Enumerable.Range(1, 27)));
+        });
+    }
+
+    [Test]
+    public void 圖鑑收得比配裝表多_而且重疊的那些對得起來()
+    {
+        // 兩份東西的分工：配裝表是終局策展清單（該帶什麼），圖鑑是全部（有什麼）。
+        // 圖鑑要是變成配裝表的子集，這一頁就沒有存在的理由了。
+        var wuxue = Dataset.Wuxue.Select(w => w.Id).ToHashSet();
+        var recommended = Dataset.Loadout
+            .Where(i => i.Category is LoadoutCategory.武功 or LoadoutCategory.心法)
+            .Select(i => i.Id)
+            .ToHashSet();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(wuxue.Except(recommended), Is.Not.Empty, "圖鑑該有配裝表沒收的那些");
+
+            // 前端的「攻略推薦」標就是這個交集。整個空掉代表兩邊的名字寫法跑掉了
+            // （簡繁、或是「劍法」跟「劍法(書)」這種尾綴），那個標會整排消失卻不報錯。
+            Assert.That(wuxue.Intersect(recommended).Count(), Is.GreaterThan(50), "兩邊對得上的太少，八成是名字寫法不一致");
+        });
+    }
+
+    [Test]
+    public async Task 武學_api_把條件拆成算得動的與只能照登的兩堆()
+    {
+        // 前端不該再寫一份 Requirement 剖析器，所以拆在這裡。「目前可學」只拿 stats 去比，
+        // 「特性·佛家根基」這種沒有數值的前提進 notes，畫得出來但不參與計算——
+        // 要是它掉進 stats，前端會把它當成「你還學不起來」，整批佛門武學就被篩掉了。
+        var client = _factory.CreateClient();
+
+        var rows = await client.GetFromJsonAsync<List<WuxueRow>>("/api/wuxue", Json);
+
+        Assert.That(rows, Is.Not.Null.And.Not.Empty);
+        Assert.Multiple(() =>
+        {
+            Assert.That(rows!.Select(r => r.Entry.Id), Is.Unique);
+            Assert.That(rows, Has.Count.EqualTo(Dataset.Wuxue.Count));
+
+            // 拆完不能少東西：兩堆加起來就是原文那幾條
+            Assert.That(rows, Has.All.Matches<WuxueRow>(
+                r => r.Stats.Count + r.Notes.Count == r.Entry.Requires.Count));
+
+            Assert.That(rows.SelectMany(r => r.Stats), Is.Not.Empty, "沒有任何條件解析得出來");
+            Assert.That(rows.Any(r => r.Recommended), Is.True, "攻略推薦的標整排都沒有");
+            Assert.That(rows.Any(r => !r.Entry.Implemented), Is.True, "未實裝的那些沒送出來");
+        });
+    }
+
+    [Test]
     public void 每個分級都有事件_沒有哪一類被漏標()
     {
         // 每一筆都是手標的。整類都空掉多半是標漏了，而不是攻略裡真的沒有。
@@ -1392,10 +1477,12 @@ public class ShippedGuideDataTests
 
     [TestCase("/api/events")]
     [TestCase("/api/loadout")]
-    public async Task 內容那兩包帶_ETag_第二次只回_304(string url)
+    [TestCase("/api/wuxue")]
+    public async Task 內容那幾包帶_ETag_第二次只回_304(string url)
     {
         // 內容整個部署期間不變，前端拿一次就夠。這是拆開 /api/plan 之後另一半的省法：
         // 少掉的那 800 KB 不能變成每次載入都重抓一次的 800 KB。
+        // 武學那包約 300 KB，全靠這條才敢不分頁。
         var client = _factory.CreateClient();
 
         var first = await client.GetAsync(url);

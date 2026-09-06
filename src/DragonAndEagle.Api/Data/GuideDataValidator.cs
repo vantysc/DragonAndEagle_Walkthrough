@@ -30,6 +30,10 @@ public static partial class GuideDataValidator
     [GeneratedRegex(@"a\d{2}-\d{2}")]
     private static partial Regex EventIdMention { get; }
 
+    /// <summary>條件字串裡的比較符號。用來分辨「沒有數值的前提」與「想寫數值但寫壞了」。</summary>
+    [GeneratedRegex(@"[<>=≥≤]")]
+    private static partial Regex ComparisonOperator { get; }
+
     /// <summary>回傳所有問題；沒問題時回空清單。</summary>
     /// <param name="imageRoot">
     /// 圖片根目錄（wwwroot）。給了就順便檢查每張圖真的在硬碟上——圖片路徑是最容易謄錯的一欄。
@@ -44,6 +48,7 @@ public static partial class GuideDataValidator
         ValidateRouteOrder(dataset.Events, problems);
         ValidateCheckpoints(dataset.MoralityCheckpoints, dataset.Events, problems);
         ValidateLoadout(dataset.Loadout, dataset.Events, dataset.Vocabulary, problems);
+        ValidateWuxue(dataset.Wuxue, problems);
 
         return problems;
     }
@@ -316,6 +321,70 @@ public static partial class GuideDataValidator
                 problems.Add(
                     $"配裝項目「{item.Id}」標成路線「{route}」專屬，"
                     + $"但 {GuideDataLoader.VocabularyFileName} 沒有這條路線");
+            }
+        }
+    }
+
+    /// <summary>
+    /// 武學圖鑑的檢查。
+    /// </summary>
+    /// <remarks>
+    /// 跟 <see cref="ValidateLoadout"/> 最大的不同在 <c>requires</c>：這裡的【條件】混了
+    /// 「劍法≥160」與「特性·佛家根基」兩種東西，後者沒有數值、解析不了，但它是合法內容
+    /// ——原表就是這樣寫的。所以不能一律要求解析得過，只在字串裡真的有比較符號、卻又
+    /// 解析不出來時才報錯，那才是打錯字。
+    /// <para>
+    /// 星級與威力也不能照「未實裝就一定沒有數據」去擋：羅雀步、無妄咒這幾部原表給了
+    /// 完整的星級與加成，只是【獲取】寫「主角無法獲取」。真正成立的規則反過來寫——
+    /// 已實裝的一定要有星級與威力。
+    /// </para>
+    /// </remarks>
+    private static void ValidateWuxue(IReadOnlyList<WuxueEntry> wuxue, List<string> problems)
+    {
+        foreach (var duplicate in Duplicates(wuxue.Select(w => w.Id)))
+        {
+            problems.Add($"武學「{duplicate}」重複了");
+        }
+
+        foreach (var w in wuxue)
+        {
+            if (w.Stars is { } stars and (< 1 or > 10))
+            {
+                problems.Add($"武學「{w.Id}」的星級是 {stars}，原表只到 1–10");
+            }
+
+            if (w.Implemented && w.Stars is null)
+            {
+                problems.Add($"武學「{w.Id}」標成已實裝，卻沒有星級");
+            }
+
+            // 心法那種本來就是 0，那是原表寫的實值；留空是漏謄
+            if (w.Implemented && w.Power is null)
+            {
+                problems.Add($"武學「{w.Id}」標成已實裝，卻沒有威力");
+            }
+
+            if (string.IsNullOrWhiteSpace(w.Source))
+            {
+                problems.Add($"武學「{w.Id}」沒有寫獲取方法");
+            }
+
+            // 頁碼是校稿時「開第 N 張圖對第 N 個檔」的依據，指到不存在的頁就對不起來
+            if (w.Page is < 1 or > 27)
+            {
+                problems.Add($"武學「{w.Id}」的頁碼 {w.Page} 不在 1–27");
+            }
+
+            foreach (var requirement in w.Requires)
+            {
+                if (Requirement.TryParse(requirement, out _)) continue;
+
+                // 「特性·佛家根基」「限女子修煉」沒有數值，照原文留著，只是不參與計算
+                if (!ComparisonOperator.IsMatch(requirement)) continue;
+
+                problems.Add(
+                    $"武學「{w.Id}」的條件「{requirement}」有比較符號卻解析不出來，"
+                    + "格式應為「屬性≥數值」，例如「劍法≥160」");
             }
         }
     }

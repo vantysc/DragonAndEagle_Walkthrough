@@ -6,6 +6,7 @@ using System.Text.Json.Serialization;
 using System.Text.Unicode;
 using DragonAndEagle.Api.Contracts;
 using DragonAndEagle.Api.Data;
+using DragonAndEagle.Api.Models;
 using DragonAndEagle.Api.Rules;
 using Microsoft.AspNetCore.ResponseCompression;
 using Microsoft.AspNetCore.StaticFiles;
@@ -84,12 +85,35 @@ var loadoutEntries = dataset.Loadout
     })
     .ToList();
 
-// 搜尋回的配裝要跟 /api/loadout 長得一模一樣（前端同一個元件在畫），所以共用上面那份，
-// 不另外投影一次
+// 圖鑑上「攻略推薦」那個標，就是「這部有沒有被配裝表收進去」
+var loadoutIds = dataset.Loadout.Select(i => i.Id).ToHashSet();
+
+var wuxueRows = dataset.Wuxue
+    .Select(entry =>
+    {
+        // 【條件】混了「劍法≥160」與「特性·佛家根基」兩種寫法。在這裡分一次，前端就不必
+        // 再寫一份剖析器，也不會把沒有數值的前提誤當成「你還學不起來」。
+        List<Requirement> stats = [];
+        List<string> notes = [];
+
+        foreach (var text in entry.Requires)
+        {
+            if (Requirement.TryParse(text, out var parsed)) stats.Add(parsed);
+            else notes.Add(text);
+        }
+
+        return new WuxueRow(entry, stats, notes, loadoutIds.Contains(entry.Id));
+    })
+    .ToList();
+
+// 搜尋回的配裝與武學要跟 /api/loadout、/api/wuxue 長得一模一樣（前端同一個元件在畫），
+// 所以共用上面那兩份，不另外投影一次
 var loadoutById = loadoutEntries.ToDictionary(e => e.Item.Id);
+var wuxueById = wuxueRows.ToDictionary(r => r.Entry.Id);
 
 var eventsETag = ETagOf(dataset.InOrder, jsonOptions);
 var loadoutETag = ETagOf(loadoutEntries, jsonOptions);
+var wuxueETag = ETagOf(wuxueRows, jsonOptions);
 
 if (app.Environment.IsDevelopment())
 {
@@ -125,6 +149,11 @@ app.MapGet("/api/vocabulary", (GuideDataset data) => data.Vocabulary)
 app.MapGet("/api/loadout", (HttpRequest request) => Cacheable(request, loadoutETag, loadoutEntries))
     .WithName("GetLoadout");
 
+// 武學圖鑑：375 部全列，含遊戲裡拿不到的那 26 部。整包約 300 KB，但一份不會變的靜態資料
+// 走 ETag 只要抓一次，之後都是 304——分頁反而讓前端的篩選與排序得跟後端來回。
+app.MapGet("/api/wuxue", (HttpRequest request) => Cacheable(request, wuxueETag, wuxueRows))
+    .WithName("GetWuxue");
+
 // 全站搜尋。q 空白時回空結果而不是 400——前端輸入框一清空就是這個狀態，那不是錯誤。
 app.MapGet("/api/search", (string? q, GuideSearch search) =>
 {
@@ -133,7 +162,8 @@ app.MapGet("/api/search", (string? q, GuideSearch search) =>
     return new SearchResponse(
         Query: q?.Trim() ?? "",
         Articles: results.Articles,
-        Loadout: [.. results.Loadout.Select(i => loadoutById[i.Id])]);
+        Loadout: [.. results.Loadout.Select(i => loadoutById[i.Id])],
+        Wuxue: [.. results.Wuxue.Select(w => wuxueById[w.Id])]);
 })
     .WithName("Search");
 

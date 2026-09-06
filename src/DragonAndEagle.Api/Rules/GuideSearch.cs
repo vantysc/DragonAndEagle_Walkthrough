@@ -8,19 +8,25 @@ namespace DragonAndEagle.Api.Rules;
 public sealed record ArticleHit(int Article, string ArticleTitle, string? Location, string Text);
 
 /// <summary>
-/// 兩種語料各一袋：原文與配裝。
+/// 三種語料各一袋：原文、配裝、武學。
 /// </summary>
 /// <remarks>
-/// 原本還有第三袋「事件」，拿掉了：事件卡上沒有自己的深連結，點下去也只是跳到它出自的
-/// 那一篇原文，所以那一袋跟原文那一袋指到同一個地方，只是把同一件事列兩次。
-/// 配裝不一樣——它連到 <c>/loadout</c>，是另一個頁面、另一份整理。
+/// 分袋的標準是「點下去會到哪一頁」。原本還有第四袋「事件」，拿掉了：事件卡上沒有自己的
+/// 深連結，點下去也只是跳到它出自的那一篇原文，所以那一袋跟原文那一袋指到同一個地方，
+/// 只是把同一件事列兩次。配裝與武學不一樣——它們分別連到 <c>/loadout</c> 與 <c>/wuxue</c>，
+/// 是另外兩個頁面、另外兩份整理。
+/// <para>
+/// 武學也不能併進配裝那一袋：同一個名字在兩邊的意思不同，配裝那筆說的是「該不該帶」，
+/// 圖鑑那筆說的是「幾星、什麼條件、去哪學」，而且圖鑑有另外一百多部配裝根本沒收。
+/// </para>
 /// </remarks>
 public sealed record SearchResults(
     IReadOnlyList<ArticleHit> Articles,
-    IReadOnlyList<LoadoutItem> Loadout);
+    IReadOnlyList<LoadoutItem> Loadout,
+    IReadOnlyList<WuxueEntry> Wuxue);
 
 /// <summary>
-/// 全站搜尋：22 篇原文，加上整份配裝表。
+/// 全站搜尋：22 篇原文，加上整份配裝表與武學圖鑑。
 /// </summary>
 /// <remarks>
 /// 就是一次子字串掃描——不建索引、不分詞、不算相關度。語料只有 284 KB，而且啟動時
@@ -55,11 +61,12 @@ public sealed partial class GuideSearch(GuideDataset dataset, ArticleLibrary art
         // 空字串會命中所有東西，回整包語料沒有意義。回空結果而不是 400，前端的空狀態
         // 就不必再處理一種錯誤。
         var q = query?.Trim();
-        if (string.IsNullOrEmpty(q)) return new SearchResults([], []);
+        if (string.IsNullOrEmpty(q)) return new SearchResults([], [], []);
 
         return new SearchResults(
             Articles: [.. Paragraphs.Where(p => Contains(p.Text, q) || Contains(p.Location, q))],
-            Loadout: [.. dataset.Loadout.Where(i => Matches(i, q))]);
+            Loadout: [.. dataset.Loadout.Where(i => Matches(i, q))],
+            Wuxue: [.. dataset.Wuxue.Where(w => Matches(w, q))]);
     }
 
     private static bool Contains(string? haystack, string needle) =>
@@ -67,6 +74,11 @@ public sealed partial class GuideSearch(GuideDataset dataset, ArticleLibrary art
 
     private static bool Matches(LoadoutItem item, string q) =>
         Contains(item.Id, q) || Contains(item.Trait, q) || Contains(item.Advice, q);
+
+    // 【範圍】沒進來：「3格內單體攻擊」這種寫法幾百部都一樣，搜「3格」會回半份圖鑑。
+    private static bool Matches(WuxueEntry entry, string q) =>
+        Contains(entry.Id, q) || Contains(entry.Trait, q) || Contains(entry.Effect, q)
+        || Contains(entry.Bonus, q) || Contains(entry.Source, q);
 
     private IEnumerable<ArticleHit> Split()
     {

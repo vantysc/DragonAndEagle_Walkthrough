@@ -16,8 +16,13 @@ public class GuideDataLoaderTests
     {
         _root = Path.Combine(Path.GetTempPath(), $"dae-{Guid.NewGuid():N}");
         Directory.CreateDirectory(Path.Combine(_root, GuideDataLoader.EventsDirectoryName));
+        Directory.CreateDirectory(Path.Combine(_root, GuideDataLoader.WuxueDirectoryName));
 
-        // 這三個不是這組測試的主角，給最小的合法內容就好
+        // 這幾個不是這組測試的主角，給最小的合法內容就好。武學跟事件走同一支
+        // ReadDirectory，空目錄一樣會炸，所以得放一筆進去。
+        File.WriteAllText(
+            Path.Combine(_root, GuideDataLoader.WuxueDirectoryName, "01.json"),
+            """[{ "id": "測試劍法", "category": "劍法", "page": 1, "stars": 1, "power": 0, "source": "測試" }]""");
         File.WriteAllText(Path.Combine(_root, GuideDataLoader.MoralityFileName), "[]");
         File.WriteAllText(Path.Combine(_root, GuideDataLoader.LoadoutFileName), "[]");
         File.WriteAllText(

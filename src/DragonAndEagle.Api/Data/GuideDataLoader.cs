@@ -15,6 +15,7 @@ namespace DragonAndEagle.Api.Data;
 public sealed class GuideDataLoader
 {
     public const string EventsDirectoryName = "events";
+    public const string WuxueDirectoryName = "wuxue";
     public const string MoralityFileName = "morality.json";
     public const string VocabularyFileName = "vocabulary.json";
     public const string LoadoutFileName = "loadout.json";
@@ -35,45 +36,52 @@ public sealed class GuideDataLoader
     /// <summary>讀取並驗證；<paramref name="imageRoot"/> 給了就一併檢查圖片是否存在。</summary>
     public GuideDataset Load(string dataDirectory, string? imageRoot = null)
     {
-        var events = ReadEvents(Path.Combine(dataDirectory, EventsDirectoryName));
+        var events = ReadDirectory<GuideEvent>(
+            Path.Combine(dataDirectory, EventsDirectoryName), "事件");
+        var wuxue = ReadDirectory<WuxueEntry>(
+            Path.Combine(dataDirectory, WuxueDirectoryName), "武學");
         var checkpoints = ReadArray<MoralityCheckpoint>(Path.Combine(dataDirectory, MoralityFileName));
         var vocabulary = Read<GuideVocabulary>(Path.Combine(dataDirectory, VocabularyFileName));
         var loadout = ReadArray<LoadoutItem>(Path.Combine(dataDirectory, LoadoutFileName));
 
         return GuideDataValidator.EnsureValid(
-            new GuideDataset(events, checkpoints, vocabulary) { Loadout = loadout }, imageRoot);
+            new GuideDataset(events, checkpoints, vocabulary) { Loadout = loadout, Wuxue = wuxue },
+            imageRoot);
     }
 
     /// <summary>
-    /// 事件一篇一個檔：<c>events/00.json</c> … <c>events/21.json</c>，全部串起來。
+    /// 一個目錄底下所有 <c>.json</c> 串成一份清單：事件是一篇一個檔
+    /// （<c>events/00.json</c> … <c>21.json</c>），武學是一頁一個檔（<c>wuxue/01.json</c> … <c>27.json</c>）。
     /// </summary>
     /// <remarks>
-    /// 22 篇謄完會有八百多筆事件。擠在單一檔案裡就是兩萬行——找一筆要掃全檔，改壞了
-    /// 也看不出 diff。拆開之後，謄一篇就是加一個檔、一次 commit。
+    /// 兩份資料都大到不能擠在單一檔案裡——22 篇事件是兩萬行，375 部武學也差不多。
+    /// 找一筆要掃全檔，改壞了也看不出 diff。拆開之後，謄一篇（一頁）就是加一個檔，
+    /// 而且校稿時是「開第 N 張圖、開第 N 個檔」的 1:1 對照。
     ///
     /// 檔名只決定串接與報錯的順序，事件真正的先後看 <c>order</c>（<see cref="GuideDataset.InOrder"/>
     /// 會重排）。用 <see cref="StringComparer.Ordinal"/> 是因為檔名是補零的兩位數，
     /// 逐字元比就是對的，而且不受執行環境的地區設定影響。
     /// </remarks>
-    private static IReadOnlyList<GuideEvent> ReadEvents(string directory)
+    /// <param name="what">報錯時說的是哪一種資料，例如「事件」。</param>
+    private static IReadOnlyList<T> ReadDirectory<T>(string directory, string what)
     {
         if (!Directory.Exists(directory))
         {
-            throw new DirectoryNotFoundException($"找不到事件資料目錄「{directory}」。");
+            throw new DirectoryNotFoundException($"找不到{what}資料目錄「{directory}」。");
         }
 
         var files = Directory.EnumerateFiles(directory, "*.json")
             .OrderBy(Path.GetFileName, StringComparer.Ordinal)
             .ToList();
 
-        // 空目錄不會有任何一條驗證規則抓得到——每一條都是「對每一筆事件」，零筆全都自動通過。
-        // 站照樣起得來，只是待辦永遠是空的，那比開不起來難查得多。
+        // 空目錄不會有任何一條驗證規則抓得到——每一條都是「對每一筆」，零筆全都自動通過。
+        // 站照樣起得來，只是待辦（圖鑑）永遠是空的，那比開不起來難查得多。
         if (files.Count == 0)
         {
-            throw new GuideDataException([$"事件資料目錄「{directory}」裡一個 .json 都沒有。"]);
+            throw new GuideDataException([$"{what}資料目錄「{directory}」裡一個 .json 都沒有。"]);
         }
 
-        return [.. files.SelectMany(ReadArray<GuideEvent>)];
+        return [.. files.SelectMany(ReadArray<T>)];
     }
 
     private static IReadOnlyList<T> ReadArray<T>(string path) => Read<List<T>>(path);
