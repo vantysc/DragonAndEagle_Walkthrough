@@ -1343,6 +1343,24 @@ public class ShippedGuideDataTests
     }
 
     [Test]
+    public void 武學的條件不會出現漏掉比較符號的裸數字()
+    {
+        // 原表自己就混著寫：「無上瑜伽密乘」的【條件】是「臂力30」，同一個門檻在【獲取】
+        // 卻寫「臂力≥30」。少了符號的那些解析不出來，會掉進 notes——畫面上看得到條件，
+        // 「目前可學」卻當它不存在，於是學不起來的東西被算成學得起來。
+        //
+        // 驗證器抓不到它：沒有符號就不算格式錯誤，「特性·佛家根基」也是這樣進來的。
+        // 用「結尾是數字」認得出兩者的差別——沒有數值的前提結尾都是字。
+        var bare = Dataset.Wuxue
+            .SelectMany(w => w.Requires.Select(need => (w.Id, Need: need)))
+            .Where(x => char.IsAsciiDigit(x.Need[^1]) && !x.Need.Any(ch => ch is '≥' or '≤' or '>' or '<' or '='))
+            .Select(x => $"{x.Id}：{x.Need}")
+            .ToList();
+
+        Assert.That(bare, Is.Empty, () => $"這些條件少了比較符號：{string.Join("、", bare)}");
+    }
+
+    [Test]
     public void 每個分級都有事件_沒有哪一類被漏標()
     {
         // 每一筆都是手標的。整類都空掉多半是標漏了，而不是攻略裡真的沒有。

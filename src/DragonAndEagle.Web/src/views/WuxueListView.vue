@@ -46,24 +46,23 @@ const CATEGORIES: WuxueCategory[] = [
 ]
 
 /**
- * 分類 → 方框裡那個字，以及方框那組墨色的 class。
+ * 分類 → 那一類的墨色 class。
  *
- * 每部武學的小圖都嵌在原表那 27 張長截圖裡，裁不出 375 個檔案；在有圖以前先擺一個墨字
- * 方框，它至少說得出這是哪一類。之後換成 <img> 時尺寸不動（48px／手機 34px）。
+ * 顏色掛在分類膠囊上，一整欄十種色，捲 375 列時同一類會連成一條色帶。
  *
  * class 走羅馬拼音：全站的 class 都是 ASCII，這裡不破例。
  */
-const ICONS: Record<WuxueCategory, { glyph: string; ink: string }> = {
-  劍法: { glyph: '劍', ink: 'ink-jian' },
-  刀法: { glyph: '刀', ink: 'ink-dao' },
-  棍法: { glyph: '棍', ink: 'ink-gun' },
-  拳掌: { glyph: '拳', ink: 'ink-quan' },
-  指法: { glyph: '指', ink: 'ink-zhi' },
-  特殊: { glyph: '特', ink: 'ink-te' },
-  音律: { glyph: '音', ink: 'ink-yin' },
-  暗器: { glyph: '暗', ink: 'ink-an' },
-  功法: { glyph: '功', ink: 'ink-gong' },
-  絕學: { glyph: '絕', ink: 'ink-jue' },
+const CATEGORY_INK: Record<WuxueCategory, string> = {
+  劍法: 'ink-jian',
+  刀法: 'ink-dao',
+  棍法: 'ink-gun',
+  拳掌: 'ink-quan',
+  指法: 'ink-zhi',
+  特殊: 'ink-te',
+  音律: 'ink-yin',
+  暗器: 'ink-an',
+  功法: 'ink-gong',
+  絕學: 'ink-jue',
 }
 
 /** 空字串是「全部」。單選：十顆膠囊全亮就等於沒篩，也看不出自己選了什麼。 */
@@ -322,21 +321,20 @@ onUnmounted(() => stopScrolling())
       </p>
 
       <template v-else>
-        <p class="table-scroll-hint">← 表格可橫向滑動，名稱那一欄會固定</p>
+        <p class="table-scroll-hint">← 表格可橫向滑動，分類與名稱兩欄會固定</p>
 
         <div class="ink-table-wrap">
           <table class="ink-table">
             <thead>
               <tr>
-                <th class="col-icon">圖示</th>
-                <th class="col-name" :aria-sort="ariaSort('id')">
-                  <button type="button" class="sort-head" @click="sortOn('id')">
-                    名稱<span class="sort-mark">{{ arrow('id') }}</span>
-                  </button>
-                </th>
                 <th class="col-cat" :aria-sort="ariaSort('category')">
                   <button type="button" class="sort-head" @click="sortOn('category')">
                     分類<span class="sort-mark">{{ arrow('category') }}</span>
+                  </button>
+                </th>
+                <th class="col-name" :aria-sort="ariaSort('id')">
+                  <button type="button" class="sort-head" @click="sortOn('id')">
+                    名稱<span class="sort-mark">{{ arrow('id') }}</span>
                   </button>
                 </th>
                 <th class="col-stars" :aria-sort="ariaSort('stars')">
@@ -359,24 +357,14 @@ onUnmounted(() => stopScrolling())
                 :key="row.entry.id"
                 :class="{ 'row-unimplemented': !row.entry.implemented }"
               >
-                <td class="col-icon">
-                  <span
-                    class="wuxue-icon"
-                    :class="ICONS[row.entry.category].ink"
-                    aria-hidden="true"
-                    >{{ ICONS[row.entry.category].glyph }}</span
-                  >
+                <td class="col-cat">
+                  <span class="cat-pill" :class="CATEGORY_INK[row.entry.category]">{{
+                    row.entry.category
+                  }}</span>
                 </td>
 
                 <td class="col-name">
                   <div class="wuxue-head">
-                    <!-- 手機上圖示那一欄收掉，改併進名稱這格（參照檔 3c） -->
-                    <span
-                      class="wuxue-icon wuxue-icon-sm"
-                      :class="ICONS[row.entry.category].ink"
-                      aria-hidden="true"
-                      >{{ ICONS[row.entry.category].glyph }}</span
-                    >
                     <span class="wuxue-name">
                       <MarkedText :text="row.entry.id" :query="asked" />
                     </span>
@@ -395,10 +383,6 @@ onUnmounted(() => stopScrolling())
                     <!-- 沒有數值的前提照原文登，畫得出來但不參與計算 -->
                     <span v-for="note in row.notes" :key="note" class="tag tag-req">{{ note }}</span>
                   </p>
-                </td>
-
-                <td class="col-cat">
-                  <span class="cat-pill">{{ row.entry.category }}</span>
                 </td>
 
                 <td class="col-stars">
@@ -425,12 +409,6 @@ onUnmounted(() => stopScrolling())
             </tbody>
           </table>
         </div>
-
-        <p class="hint table-note">
-          列出 {{ shown.length }} 部。星級是原表給的評價，1–10 不是五顆星滿分；威力是招式的
-          基礎倍率，心法與絕學多半是 0，跟未實裝的「不知道」一樣顯示「—」。點欄位標題可
-          排序，同一欄點第三次回到原表順序。
-        </p>
       </template>
     </template>
   </section>

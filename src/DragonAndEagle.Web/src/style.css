@@ -2848,59 +2848,60 @@ main.page-wuxue {
   color: var(--mist);
 }
 
-.col-icon {
-  width: 72px;
-}
-
 .col-name {
   width: 210px;
 }
 
+/*
+  三根窄欄：內容都是兩個字或三位數，置中之後整欄看起來就是一條直線。左右 padding 也跟著
+  收，不然欄寬會被 padding 而不是內容撐著。
+  一定要寫成 .ink-table .col-*（0,2,0）：thead th 那兩條是 .ink-table thead th（0,1,2），
+  class 多的贏，(0,1,0) 的裸 class 選擇器會被 padding 與 text-align:left 蓋掉。
+*/
+.ink-table .col-cat,
+.ink-table .col-stars,
+.ink-table .col-power {
+  padding-left: 8px;
+  padding-right: 8px;
+  text-align: center;
+}
+
 .col-cat {
-  width: 84px;
+  width: 74px;
 }
 
 .col-stars {
-  width: 78px;
+  width: 68px;
 }
 
-/* 威力是拿來比大小的，右對齊＋等寬才對得齊位數 */
 .col-power {
-  width: 84px;
+  width: 68px;
   font-family: var(--mono);
-  text-align: right;
-}
-
-/* thead th 那條 text-align:left 是 (0,1,1)，壓得過 .col-power 的 (0,1,0) */
-.ink-table thead th.col-power {
-  text-align: right;
 }
 
 /*
-  分類墨字方框。每部武學的小圖都嵌在原表那 27 張長截圖裡，裁不出 375 個檔案；
-  在有圖以前先擺一個墨字方框，它至少說得出這是哪一類。之後換成 <img> 時尺寸不動。
+  詳情欄吃掉六成：那五段標籤才是這一頁真正的內容。桌機其餘四欄加起來 420px，1140px
+  的版心剩下的正好給它。給百分比而不是 auto，桌機與手機才會是同一個比例。
 */
-.wuxue-icon {
-  display: grid;
-  place-items: center;
-  width: 48px;
-  height: 48px;
-  border: 1px solid transparent;
-  border-radius: 12px;
-  font-family: var(--heading);
-  font-size: 20px;
-  font-weight: 600;
-  line-height: 1;
-  letter-spacing: 0;
+.col-detail {
+  width: 60%;
 }
 
-/* 手機上圖示那一欄收掉，這顆併進名稱格裡（參照檔 3c） */
-.wuxue-icon-sm {
-  display: none;
-  width: 34px;
-  height: 34px;
-  border-radius: 9px;
-  font-size: 15px;
+/*
+  分類膠囊。形狀在這裡，底色、框線與字色由下面那十條 .ink-* 蓋上去——一整欄十種色，
+  捲 375 列時同一類會連成一條色帶，比另外開一欄圖示省一整欄的寬度。
+
+  這條必須排在 .ink-* 前面：兩邊特異性同為 (0,1,0)，而這裡的 border 簡寫含 border-color，
+  寫在後面會把十種框線色全部洗成 transparent。同 .tag-req／.tag-blocked 那個坑。
+*/
+.cat-pill {
+  display: inline-block;
+  padding: 2px 9px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 12.5px;
+  line-height: 1.6;
+  white-space: nowrap;
 }
 
 .ink-jian {
@@ -2958,8 +2959,8 @@ main.page-wuxue {
 }
 
 /*
-  絕學只有 18 部、全是 10 星，給它整站唯一一個實墨底：十種淡色方框互相之間認不出來，
-  但「一整格深墨」在 375 列裡一眼就看得到。
+  絕學只有 18 部、全是 10 星，給它整站唯一一顆實墨膠囊：十種淡色互相之間認不出來，
+  但「一顆深墨」在 375 列裡一眼就看得到。
 */
 .ink-jue {
   background: linear-gradient(135deg, #2d4859, #33606a);
@@ -2996,17 +2997,6 @@ main.page-wuxue {
   padding: 2px 10px;
   font-size: 12.5px;
   line-height: 1.5;
-}
-
-.cat-pill {
-  display: inline-block;
-  padding: 2px 11px;
-  border-radius: 999px;
-  background: rgba(74, 111, 165, 0.13);
-  font-size: 12.5px;
-  line-height: 1.6;
-  white-space: nowrap;
-  color: var(--indigo-ink);
 }
 
 .star-cell {
@@ -3061,46 +3051,55 @@ main.page-wuxue {
   color: var(--rouge-ink);
 }
 
-.table-note {
-  margin-top: 12px;
-  max-width: 76ch;
-}
-
 @media (max-width: 639px) {
   /*
-    手機上讓表格橫著捲，把名稱那一欄釘在左邊。min-width 給 700px：再窄的話
-    「武學詳情」會被壓成一行兩三個字，一列高過整個畫面。
+    手機上讓表格橫著捲，把分類與名稱兩欄釘在左邊。min-width 給 800px：詳情欄佔六成
+    就是 480px，剩下 320px 正好是下面四個寬度加起來；再窄的話「武學詳情」會被壓成
+    一行兩三個字，一列高過整個畫面。
   */
   .ink-table {
-    min-width: 700px;
+    min-width: 800px;
   }
 
-  .ink-table .col-icon {
-    display: none;
-  }
-
-  .wuxue-icon-sm {
-    display: grid;
-  }
-
+  /*
+    分類也要釘：它現在是這張表唯一的分類線索（圖示欄已經收掉），捲出去的話就只剩名字。
+    兩欄加起來 204px，比原本單釘名稱那一欄的 180px 只多 24px。
+  */
+  .ink-table .col-cat,
   .ink-table .col-name {
     position: sticky;
-    left: 0;
     z-index: 1;
-    width: 180px;
     /*
-      釘住的那一欄底一定要不透明：半透明的話捲到它下面的欄位會透出來，
+      釘住的欄位底一定要不透明：半透明的話捲到它下面的欄位會透出來，
       兩層字疊在一起就都讀不了了。隔列那半層白也得在這裡重寫一次。
     */
     background: #f1f5fb;
   }
 
+  .ink-table .col-cat {
+    left: 0;
+    width: 64px;
+  }
+
+  /* 名稱貼著分類的右緣，所以 left 必須等於分類的寬度，兩個數字要一起改 */
+  .ink-table .col-name {
+    left: 64px;
+    width: 140px;
+  }
+
+  .ink-table thead th.col-cat,
   .ink-table thead th.col-name {
     background: #e6ecf6;
   }
 
+  .ink-table tbody tr:nth-child(even) td.col-cat,
   .ink-table tbody tr:nth-child(even) td.col-name {
     background: #f7fafd;
+  }
+
+  .ink-table .col-stars,
+  .ink-table .col-power {
+    width: 58px;
   }
 }
 

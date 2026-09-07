@@ -103,6 +103,21 @@ describe('武學列表', () => {
     expect(cells.get('.wuxue-reqs').text()).toContain('悟性≥20')
   })
 
+  it('分類排在第一欄，顏色掛在膠囊上', async () => {
+    const wrapper = await render()
+
+    // 沒有另外開一欄圖示：375 個小圖都嵌在原表的長截圖裡，裁不出來，那一欄只會是空白
+    expect(wrapper.findAll('thead th').map((h) => h.text())).toEqual([
+      '分類⇅',
+      '名稱⇅',
+      '星級⇅',
+      '威力⇅',
+      '武學詳情',
+    ])
+
+    expect(wrapper.get('tbody tr td:first-child .cat-pill').classes()).toContain('ink-jian')
+  })
+
   it('分類是單選，按鈕上的筆數不跟著篩選跑', async () => {
     respondWith([row(), row({ id: '天羅刀法', category: '刀法' })])
 
