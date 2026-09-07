@@ -11,8 +11,8 @@ import { RouterLink } from 'vue-router'
 const heroArt = '/img/hero-v2.webp'
 
 /**
- * ink 是各張卡自己的墨色，對到該卡連過去那一頁的頁面墨——四張卡吃同一個
- * var(--card) 的話，首頁就是四張一模一樣的半透明白卡，整片是平的。
+ * ink 是各張卡自己的墨色，對到該卡連過去那一頁的頁面墨——五張卡吃同一個
+ * var(--card) 的話，首頁就是五張一模一樣的半透明白卡，整片是平的。
  */
 const entries = [
   {
@@ -31,17 +31,24 @@ const entries = [
   },
   {
     no: '03',
+    to: { name: 'wuxue' } as const,
+    ink: 'card-indigo',
+    title: '武學列表',
+    hint: '全 375 部武學的星級、威力與學法，含攻略沒推薦的那些。',
+  },
+  {
+    no: '04',
     to: { name: 'loadout' } as const,
     ink: 'card-ochre',
     title: '配裝表',
     hint: '這週目最後該帶的心法、招式、裝備與特性，可依路線篩。',
   },
   {
-    no: '04',
+    no: '05',
     to: { name: 'search' } as const,
     ink: 'card-wisteria',
     title: '網站搜尋',
-    hint: '22 篇原文與整份配裝表逐字比對，找得到就直接標給你看。',
+    hint: '22 篇原文、武學圖鑑與整份配裝表逐字比對，找得到就標給你看。',
   },
 ]
 </script>
@@ -56,8 +63,8 @@ const entries = [
           <!-- 站名在頁首已經有了，這裡放標語，不要再寫一次站名 -->
           <h1 class="hero-title">一輪全收集<br />該記的事，這裡幫你記</h1>
           <p class="hero-lede">
-            照著這份攻略打一輪全收集要記的事太多，所以把它拆成四塊：原文擺著隨時翻，
-            待辦讓站幫你算，配裝表和搜尋負責回答「那個東西在哪」。
+            照著這份攻略打一輪全收集要記的事太多，所以把它拆成五塊：原文擺著隨時翻，
+            待辦讓站幫你算，武學、配裝與搜尋負責回答「那個東西在哪、值不值得練」。
           </p>
 
           <p class="hero-cta">
@@ -80,7 +87,7 @@ const entries = [
 
     <div class="home-body">
       <div class="home-heading">
-        <h2>四個入口</h2>
+        <h2>五個入口</h2>
       </div>
 
       <ul class="home-list">
@@ -105,6 +112,10 @@ const entries = [
         <div>
           <dt>可取得物</dt>
           <dd>312 件</dd>
+        </div>
+        <div>
+          <dt>收錄武學</dt>
+          <dd>375 部</dd>
         </div>
       </dl>
     </div>

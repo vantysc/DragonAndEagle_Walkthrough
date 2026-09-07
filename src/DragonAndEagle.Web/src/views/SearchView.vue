@@ -41,7 +41,7 @@ const results = computed(() => data.value)
 
 const total = computed(() => {
   const r = results.value
-  return r ? r.articles.length + r.loadout.length : 0
+  return r ? r.articles.length + r.wuxue.length + r.loadout.length : 0
 })
 
 interface ArticleGroup {
@@ -110,6 +110,7 @@ const toArticle = (article: number) => ({
   query: carry(),
 })
 
+const toWuxue = computed(() => ({ name: 'wuxue' as const, query: carry() }))
 const toLoadout = computed(() => ({ name: 'loadout' as const, query: carry() }))
 </script>
 
@@ -118,7 +119,7 @@ const toLoadout = computed(() => ({ name: 'loadout' as const, query: carry() }))
     <header class="page-head">
       <h1>搜尋</h1>
       <p class="lede">
-        22 篇原文全文，加上整份配裝表。中文沒有詞邊界，所以是逐字比對——
+        22 篇原文全文，加上武學圖鑑與整份配裝表。中文沒有詞邊界，所以是逐字比對——
         打「鬼手」找得到「江南鬼手朱謙」，但打「朱謙」找不到只寫「鬼手」的段落。
       </p>
     </header>
@@ -137,7 +138,7 @@ const toLoadout = computed(() => ({ name: 'loadout' as const, query: carry() }))
       <button type="submit" class="search-go">搜尋</button>
     </form>
 
-    <p v-if="!asked" class="status">打幾個字看看。原文與配裝會一起搜。</p>
+    <p v-if="!asked" class="status">打幾個字看看。原文、武學與配裝會一起搜。</p>
 
     <p v-else-if="pending" class="status">搜尋中…</p>
 
@@ -145,13 +146,35 @@ const toLoadout = computed(() => ({ name: 'loadout' as const, query: carry() }))
 
     <template v-else-if="results">
       <p v-if="total === 0" class="status">
-        全站找不到「{{ asked }}」——22 篇原文與整份配裝表都掃過了。
+        全站找不到「{{ asked }}」——22 篇原文、武學圖鑑與整份配裝表都掃過了。
       </p>
 
       <template v-else>
         <p class="coverage">「{{ asked }}」命中 {{ total }} 處。</p>
 
-        <!-- 配裝排在原文上面：它是整理過的答案，原文是對照組 -->
+        <!--
+          兩袋整理過的答案排在原文上面，原文是對照組。武學在配裝前面：
+          「那是什麼」（幾星、什麼條件、去哪學）是先問的，「要不要帶」是後問的。
+        -->
+        <section v-if="results.wuxue.length" class="panel">
+          <h2>武學（{{ results.wuxue.length }}）</h2>
+
+          <ul class="hit-list">
+            <li v-for="row in results.wuxue" :key="row.entry.id" class="hit hit-kit">
+              <p class="kit-head">
+                <RouterLink class="kit-name" :to="toWuxue">{{ row.entry.id }}</RouterLink>
+                <span class="tag tag-req">{{ row.entry.category }}</span>
+                <span v-if="row.entry.stars" class="tag">★{{ row.entry.stars }}</span>
+                <span v-if="row.recommended" class="tag tag-good">攻略推薦</span>
+                <span v-if="!row.entry.implemented" class="tag">未實裝</span>
+              </p>
+              <p v-if="row.entry.trait" class="kit-trait">{{ row.entry.trait }}</p>
+              <!-- 一張卡只放一行正文，放「去哪學」——會來搜武學名的人問的就是這個 -->
+              <p v-if="row.entry.source" class="kit-advice">{{ row.entry.source }}</p>
+            </li>
+          </ul>
+        </section>
+
         <section v-if="results.loadout.length" class="panel">
           <h2>配裝（{{ results.loadout.length }}）</h2>
 

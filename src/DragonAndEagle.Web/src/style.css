@@ -4,7 +4,7 @@
   顏色只有一組——這份攻略是白天對著遊戲看的東西，暫時不做暗色。
 */
 :root {
-  /* 骨架：五色墨共用的深淺與霧白，這幾支不隨頁面換 */
+  /* 骨架：六色墨共用的深淺與霧白，這幾支不隨頁面換 */
   --ink-deep: #16252f;
   --ink: #2d4859;
   --slate: #6387a6;
@@ -12,7 +12,7 @@
   --mist: #9bb5bf;
   --mist-pale: #dceef2;
 
-  /* 五色墨。每支三個值：實色（線與按鈕）、霧底（卡片與標籤的底）、深字（霧底上的字）。
+  /* 六色墨。每支三個值：實色（線與按鈕）、霧底（卡片與標籤的底）、深字（霧底上的字）。
      霧底上一律配同支的 -ink，別配實色——實色是拿來畫線的，當字都不到 4.5:1。 */
   --celadon: #3f8c93; /* 青碧：攻略與原文 */
   --celadon-bg: #e2f0f0;
@@ -29,6 +29,11 @@
   --rouge: #a85751; /* 胭脂：錯過警告與鎖掉 */
   --rouge-bg: #f7e7e5;
   --rouge-ink: #8e463f;
+  /* 靛青：武學列表。值取自參照檔 3a——那一頁是整站唯一一張長表，冷藍的紙比暖的
+     好讀，而且進度追蹤借的是骨架的藍墨（--slate）不是五色墨，兩者不會撞。 */
+  --indigo: #4a6fa5;
+  --indigo-bg: #e6ecf6;
+  --indigo-ink: #3a5788;
 
   /* 一頁一墨的預設值。.page-* 會整組覆寫掉（含 --accent 三支），
      沒有對應 class 的頁（首頁、404）就吃這裡的青碧。 */
@@ -155,6 +160,16 @@ body:has(.page-loadout) {
   background-attachment: fixed;
 }
 
+/* 武學列表的紙偏冷：靛青那團在左上帶頭，底色整片換成 #F3F6FB 那一階 */
+body:has(.page-wuxue) {
+  background:
+    radial-gradient(70% 50% at 0% -4%, rgba(74, 111, 165, 0.24), transparent 62%),
+    radial-gradient(58% 46% at 100% 8%, rgba(63, 140, 147, 0.2), transparent 64%),
+    radial-gradient(56% 42% at 90% 96%, rgba(122, 110, 156, 0.16), transparent 62%),
+    linear-gradient(180deg, #f3f6fb, #edf2f5 56%, #f0f4f3);
+  background-attachment: fixed;
+}
+
 body:has(.page-search) {
   background:
     radial-gradient(68% 48% at 100% -4%, rgba(122, 110, 156, 0.24), transparent 62%),
@@ -197,6 +212,14 @@ body:has(.page-search) {
   --label-ink: #6e5a48;
 }
 
+.page-wuxue {
+  --page-ink: var(--indigo);
+  --page-ink-bg: var(--indigo-bg);
+  --page-ink-text: var(--indigo-ink);
+  --nav-ink: #4e5f80;
+  --nav-ink-active: #2c3e63;
+}
+
 .page-search {
   --page-ink: var(--wisteria);
   --page-ink-bg: var(--wisteria-bg);
@@ -212,6 +235,7 @@ body:has(.page-search) {
 */
 .page-guide,
 .page-plan,
+.page-wuxue,
 .page-loadout,
 .page-search {
   --accent: var(--page-ink-text);
@@ -328,6 +352,15 @@ code {
 
   &::after {
     background: linear-gradient(90deg, #6387a6, rgba(63, 140, 147, 0.6) 38%, rgba(122, 110, 156, 0));
+  }
+}
+
+.site-head.page-wuxue {
+  background: linear-gradient(180deg, rgba(243, 246, 252, 0.94), rgba(235, 240, 249, 0.88));
+  border-bottom-color: rgba(74, 111, 165, 0.28);
+
+  &::after {
+    background: linear-gradient(90deg, #4a6fa5, rgba(63, 140, 147, 0.5) 42%, rgba(63, 140, 147, 0));
   }
 }
 
@@ -581,6 +614,11 @@ main {
     padding-top: 36px;
   }
 
+  /* 六欄的長表，最寬的一頁。再窄的話「武學詳情」那欄會逼出橫向捲軸 */
+  main.page-wuxue {
+    max-width: 1140px;
+  }
+
   main.page-loadout {
     max-width: 1000px;
   }
@@ -627,7 +665,8 @@ main:has(.hero) {
 
   @media (max-width: 639px) {
     display: grid;
-    grid-template-columns: repeat(5, 1fr);
+    /* 六格是底部導覽的上限（參照檔 L376），這剛好踩線——再多一項就得改成「更多」 */
+    grid-template-columns: repeat(6, 1fr);
     position: fixed;
     inset: auto 0 0;
     z-index: 20;
@@ -664,6 +703,10 @@ main:has(.hero) {
 
   a.tab-plan {
     --tab-ink: #4a6b85;
+  }
+
+  a.tab-wuxue {
+    --tab-ink: var(--indigo-ink);
   }
 
   a.tab-loadout {
@@ -1064,7 +1107,7 @@ main:has(.hero) {
 }
 
 /*
- * 四張入口卡各給自己的墨：底、邊、序號、標題、說明字五樣一起換——
+ * 五張入口卡各給自己的墨：底、邊、序號、標題、說明字五樣一起換——
  * 只換邊框顏色的話，卡片主體還是同一張半透明白卡，分色看不出來。
  */
 .home-card.card-celadon {
@@ -1108,6 +1151,27 @@ main:has(.hero) {
 
   &:hover {
     border-color: var(--slate);
+  }
+}
+
+.home-card.card-indigo {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.9), rgba(230, 236, 246, 0.62));
+  border-color: rgba(74, 111, 165, 0.32);
+
+  .home-no {
+    color: #3a5788;
+  }
+
+  .home-title {
+    color: #2c3e63;
+  }
+
+  .home-hint {
+    color: #4e5f80;
+  }
+
+  &:hover {
+    border-color: var(--indigo);
   }
 }
 
@@ -1197,7 +1261,7 @@ main:has(.hero) {
     color: var(--text-h);
   }
 
-  /* 三格各給一支墨，順序跟入口卡對齊（青碧／赭石／藤紫） */
+  /* 四格各給一支墨，順序跟入口卡對齊（青碧／赭石／藤紫／靛青） */
   > div:nth-child(1) dt {
     color: #2e6b71;
   }
@@ -1220,6 +1284,14 @@ main:has(.hero) {
 
   > div:nth-child(3) dd {
     color: #3a3352;
+  }
+
+  > div:nth-child(4) dt {
+    color: #3a5788;
+  }
+
+  > div:nth-child(4) dd {
+    color: #2c3e63;
   }
 
   @media (max-width: 639px) {
@@ -2556,6 +2628,479 @@ main.page-loadout {
     align-items: center;
     gap: 8px;
     cursor: pointer;
+  }
+}
+
+/* ── 武學列表 ───────────────────────────────────────── */
+
+/*
+  整站唯一一張長表（375 列 × 六欄）。這一段幾乎每一條規則都自己寫 line-height——
+  body 是 17px/2，繼承下來的話每一列都會比參照檔 3a 高一截，375 列疊起來差好幾個畫面。
+*/
+main.page-wuxue {
+  .panel {
+    padding: 24px 26px;
+    border-color: rgba(74, 111, 165, 0.22);
+    box-shadow: 0 12px 30px rgba(45, 72, 89, 0.07);
+  }
+
+  /* 篩選那張是操作區，底色比表格再冷一階，跟底下一長串內容分得開 */
+  .panel-filter {
+    padding: 20px 24px;
+    border-color: rgba(74, 111, 165, 0.3);
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.9), rgba(230, 236, 246, 0.66));
+
+    .field-label {
+      margin-bottom: 11px;
+    }
+
+    /* 底下就接那排開關，它自己帶 16px */
+    .field {
+      margin-bottom: 0;
+    }
+  }
+}
+
+/* 這一頁的紙是冷的，膠囊跟著換靛青 */
+.page-wuxue {
+  .chip-row {
+    gap: 8px;
+  }
+
+  .choice-chip {
+    padding: 6px 14px;
+    background: rgba(255, 255, 255, 0.72);
+    border-color: rgba(74, 111, 165, 0.3);
+    color: #4e5f80;
+
+    &:has(input:checked) {
+      background: linear-gradient(135deg, #3a5788, #4a6fa5);
+      border-color: #3a5788;
+      box-shadow: 0 4px 12px rgba(44, 62, 99, 0.24);
+      color: #eef3fb;
+    }
+  }
+}
+
+/* 三個開關與名稱搜尋框同一列。搜尋框推到最右邊——它跟開關不是同一種操作 */
+.filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 18px;
+  margin-top: 16px;
+
+  @media (max-width: 639px) {
+    gap: 12px;
+  }
+}
+
+.name-search {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-left: auto;
+  padding: 5px 13px;
+  border: 1px solid rgba(74, 111, 165, 0.3);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.72);
+
+  &:focus-within {
+    border-color: var(--indigo);
+  }
+
+  input {
+    width: 150px;
+    border: 0;
+    background: none;
+    font: inherit;
+    font-size: 13.5px;
+    /* font: inherit 把 body 那個算好的 34px 行高一起搬進來，font-size 只改字級不改行高 */
+    line-height: 1.5;
+    color: var(--text-h);
+
+    &:focus-visible {
+      outline: none;
+    }
+  }
+
+  @media (pointer: coarse) {
+    min-height: 36px;
+  }
+
+  /* 手機上這一列會換行，推到最右邊沒有意義，改成自己佔滿一行 */
+  @media (max-width: 639px) {
+    margin-left: 0;
+    width: 100%;
+    box-sizing: border-box;
+
+    input {
+      flex: 1;
+      width: 0;
+      min-width: 0;
+    }
+  }
+}
+
+.name-search-glyph {
+  font-size: 15px;
+  line-height: 1;
+  color: var(--mist);
+}
+
+/* 桌機上表格塞得下，這句只在會橫向捲的手機上說 */
+.table-scroll-hint {
+  display: none;
+  margin: 0 0 8px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--muted);
+
+  @media (max-width: 639px) {
+    display: block;
+  }
+}
+
+/*
+  overflow-x 在桌機上也留著：它同時是圓角的裁切容器，而且手機的 sticky 名稱欄需要一個
+  捲動容器才黏得住。表格本身在 1140px 的版心裡塞得下，桌機不會真的出現捲軸。
+*/
+.ink-table-wrap {
+  overflow-x: auto;
+  border: 1px solid rgba(74, 111, 165, 0.24);
+  border-radius: 14px;
+  background: var(--card);
+  -webkit-backdrop-filter: blur(7px);
+  backdrop-filter: blur(7px);
+  box-shadow: 0 12px 30px rgba(45, 72, 89, 0.07);
+}
+
+/*
+  border-collapse 用 separate 而不是 collapse：Chrome 至今無法在 collapse 的表上讓
+  th／td 的 position:sticky 生效，手機那條固定的名稱欄就是靠它。邊線改畫在儲存格上。
+*/
+.ink-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+
+  thead th {
+    padding: 12px 14px;
+    background: linear-gradient(180deg, rgba(230, 236, 246, 0.9), rgba(230, 236, 246, 0.55));
+    border-bottom: 2px solid rgba(74, 111, 165, 0.4);
+    font-family: var(--sans);
+    font-size: 12.5px;
+    font-weight: 600;
+    line-height: 1.5;
+    letter-spacing: 0.1em;
+    text-align: left;
+    white-space: nowrap;
+    color: var(--indigo-ink);
+  }
+
+  tbody td {
+    padding: 13px 14px;
+    border-bottom: 1px solid rgba(155, 181, 191, 0.3);
+    font-size: 14px;
+    line-height: 1.7;
+    vertical-align: top;
+  }
+
+  /* 隔列淡一層白，375 列時眼睛才追得住同一行 */
+  tbody tr:nth-child(even) td {
+    background: rgba(255, 255, 255, 0.5);
+  }
+
+  tbody tr:last-child td {
+    border-bottom: 0;
+  }
+}
+
+/* 表頭那顆按鈕要看起來還是表頭，只是點得下去 */
+.sort-head {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 12.5px;
+  line-height: 1.5;
+  letter-spacing: 0.1em;
+  color: inherit;
+  cursor: pointer;
+
+  &:hover .sort-mark {
+    color: var(--indigo);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--indigo);
+    outline-offset: 3px;
+    border-radius: 3px;
+  }
+}
+
+.sort-mark {
+  font-size: 10px;
+  line-height: 1;
+  color: var(--mist);
+}
+
+.col-icon {
+  width: 72px;
+}
+
+.col-name {
+  width: 210px;
+}
+
+.col-cat {
+  width: 84px;
+}
+
+.col-stars {
+  width: 78px;
+}
+
+/* 威力是拿來比大小的，右對齊＋等寬才對得齊位數 */
+.col-power {
+  width: 84px;
+  font-family: var(--mono);
+  text-align: right;
+}
+
+/* thead th 那條 text-align:left 是 (0,1,1)，壓得過 .col-power 的 (0,1,0) */
+.ink-table thead th.col-power {
+  text-align: right;
+}
+
+/*
+  分類墨字方框。每部武學的小圖都嵌在原表那 27 張長截圖裡，裁不出 375 個檔案；
+  在有圖以前先擺一個墨字方框，它至少說得出這是哪一類。之後換成 <img> 時尺寸不動。
+*/
+.wuxue-icon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  font-family: var(--heading);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0;
+}
+
+/* 手機上圖示那一欄收掉，這顆併進名稱格裡（參照檔 3c） */
+.wuxue-icon-sm {
+  display: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  font-size: 15px;
+}
+
+.ink-jian {
+  background: rgba(74, 111, 165, 0.16);
+  border-color: rgba(74, 111, 165, 0.3);
+  color: #3a5788;
+}
+
+.ink-dao {
+  background: rgba(168, 87, 81, 0.15);
+  border-color: rgba(168, 87, 81, 0.3);
+  color: #8e463f;
+}
+
+.ink-gun {
+  background: rgba(169, 116, 75, 0.16);
+  border-color: rgba(169, 116, 75, 0.3);
+  color: #8a5c39;
+}
+
+.ink-quan {
+  background: rgba(94, 138, 114, 0.18);
+  border-color: rgba(94, 138, 114, 0.32);
+  color: #3d6650;
+}
+
+.ink-zhi {
+  background: rgba(63, 140, 147, 0.16);
+  border-color: rgba(63, 140, 147, 0.3);
+  color: #2e6b71;
+}
+
+.ink-te {
+  background: rgba(122, 110, 156, 0.16);
+  border-color: rgba(122, 110, 156, 0.3);
+  color: #5f5583;
+}
+
+.ink-yin {
+  background: rgba(99, 135, 166, 0.18);
+  border-color: rgba(99, 135, 166, 0.32);
+  color: #4a6b85;
+}
+
+.ink-an {
+  background: rgba(45, 72, 89, 0.14);
+  border-color: rgba(45, 72, 89, 0.28);
+  color: #2d4859;
+}
+
+.ink-gong {
+  background: rgba(94, 132, 140, 0.2);
+  border-color: rgba(94, 132, 140, 0.34);
+  color: #3f6068;
+}
+
+/*
+  絕學只有 18 部、全是 10 星，給它整站唯一一個實墨底：十種淡色方框互相之間認不出來，
+  但「一整格深墨」在 375 列裡一眼就看得到。
+*/
+.ink-jue {
+  background: linear-gradient(135deg, #2d4859, #33606a);
+  border-color: #2d4859;
+  color: #eaf4f5;
+}
+
+.wuxue-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+}
+
+.wuxue-name {
+  font-family: var(--heading);
+  font-size: 15.5px;
+  font-weight: 600;
+  line-height: 1.5;
+  letter-spacing: 0.04em;
+  color: var(--text-h);
+}
+
+.wuxue-reqs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 7px 0 0;
+}
+
+/* 表格裡的標籤比事件卡上的小一階：一格裡可能同時掛三四顆，原尺寸會把那一列撐開 */
+.wuxue-head .tag,
+.wuxue-reqs .tag {
+  padding: 2px 10px;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.cat-pill {
+  display: inline-block;
+  padding: 2px 11px;
+  border-radius: 999px;
+  background: rgba(74, 111, 165, 0.13);
+  font-size: 12.5px;
+  line-height: 1.6;
+  white-space: nowrap;
+  color: var(--indigo-ink);
+}
+
+.star-cell {
+  font-family: var(--mono);
+  font-size: 14px;
+  line-height: 1.7;
+  white-space: nowrap;
+  color: var(--text-h);
+}
+
+/* 星級是 1–10 不是五顆星，所以是一顆星加數字——五顆星會被讀成「滿分五分」 */
+.star-mark {
+  margin-right: 4px;
+  font-size: 12px;
+  color: #c99656;
+}
+
+/* 威力 0（心法與絕學多半如此）跟 null（未實裝）畫面上都是這一格 */
+.cell-blank {
+  color: var(--mist);
+}
+
+.wuxue-line {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.8;
+}
+
+.wuxue-line + .wuxue-line {
+  margin-top: 2px;
+}
+
+.wuxue-label {
+  font-size: 12.5px;
+  line-height: 1.8;
+  font-weight: 500;
+  color: var(--indigo-ink);
+}
+
+/* 未實裝的那些照樣列出來（「有這部但拿不到」也是答案），但退到背景去 */
+.row-unimplemented {
+  opacity: 0.72;
+}
+
+/*
+  「你填過的數字明確不夠」的那顆條件膠囊換成胭脂。
+  必須排在 .tag-req 後面：兩條特異性同為 (0,1,0)，靠原始碼順序決勝負，寫在前面等於沒寫。
+  也因此不能改成 .tag-req.tag-danger——那是把 .tag-danger 疊回來，它一樣在 .tag-req 前面。
+*/
+.tag-blocked {
+  background: rgba(168, 87, 81, 0.14);
+  color: var(--rouge-ink);
+}
+
+.table-note {
+  margin-top: 12px;
+  max-width: 76ch;
+}
+
+@media (max-width: 639px) {
+  /*
+    手機上讓表格橫著捲，把名稱那一欄釘在左邊。min-width 給 700px：再窄的話
+    「武學詳情」會被壓成一行兩三個字，一列高過整個畫面。
+  */
+  .ink-table {
+    min-width: 700px;
+  }
+
+  .ink-table .col-icon {
+    display: none;
+  }
+
+  .wuxue-icon-sm {
+    display: grid;
+  }
+
+  .ink-table .col-name {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    width: 180px;
+    /*
+      釘住的那一欄底一定要不透明：半透明的話捲到它下面的欄位會透出來，
+      兩層字疊在一起就都讀不了了。隔列那半層白也得在這裡重寫一次。
+    */
+    background: #f1f5fb;
+  }
+
+  .ink-table thead th.col-name {
+    background: #e6ecf6;
+  }
+
+  .ink-table tbody tr:nth-child(even) td.col-name {
+    background: #f7fafd;
   }
 }
 

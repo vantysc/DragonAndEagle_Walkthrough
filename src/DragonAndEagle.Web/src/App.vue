@@ -22,6 +22,8 @@ const pageInk = computed(() => {
       return 'page-guide'
     case 'plan':
       return 'page-plan'
+    case 'wuxue':
+      return 'page-wuxue'
     case 'loadout':
       return 'page-loadout'
     case 'search':
@@ -44,10 +46,11 @@ watch(() => route.fullPath, () => (drawerOpen.value = false))
         蒼龍與白鳥<span class="brand-sub">極限收集</span>
       </RouterLink>
 
-      <!-- 名稱與順序跟首頁那四張卡一致，同一個東西不要有兩種叫法 -->
+      <!-- 名稱與順序跟首頁那五張卡一致，同一個東西不要有兩種叫法 -->
       <span class="nav-links">
         <RouterLink :to="{ name: 'articles' }">遊戲攻略</RouterLink>
         <RouterLink :to="{ name: 'plan' }">進度追蹤</RouterLink>
+        <RouterLink :to="{ name: 'wuxue' }">武學列表</RouterLink>
         <RouterLink :to="{ name: 'loadout' }">配裝表</RouterLink>
         <RouterLink :to="{ name: 'search' }">網站搜尋</RouterLink>
       </span>
@@ -72,6 +75,7 @@ watch(() => route.fullPath, () => (drawerOpen.value = false))
     <nav v-if="drawerOpen" class="drawer">
       <RouterLink :to="{ name: 'articles' }">遊戲攻略</RouterLink>
       <RouterLink :to="{ name: 'plan' }">進度追蹤</RouterLink>
+      <RouterLink :to="{ name: 'wuxue' }">武學列表</RouterLink>
       <RouterLink :to="{ name: 'loadout' }">配裝表</RouterLink>
       <RouterLink :to="{ name: 'search' }">網站搜尋</RouterLink>
     </nav>
@@ -85,7 +89,10 @@ watch(() => route.fullPath, () => (drawerOpen.value = false))
     <p>攻略原文著作權屬原作者，此處只做繁體轉寫與存檔。</p>
   </footer>
 
-  <!-- 手機上一隻手構得到的地方：五格常用去處 -->
+  <!--
+    手機上一隻手構得到的地方：六格常用去處。
+    參照檔說六格是底部導覽的上限，這剛好踩線——再多一項就得改成「更多」。
+  -->
   <nav class="tab-bar" :class="pageInk" aria-label="主要導覽">
     <!-- 「/」是所有網址的前綴，不特別處理的話這一格會永遠亮著 -->
     <RouterLink class="tab-home" :to="{ name: 'home' }">
@@ -107,6 +114,14 @@ watch(() => route.fullPath, () => (drawerOpen.value = false))
         <path d="m9 12 2 2 4-4" />
       </svg>
       進度
+    </RouterLink>
+    <RouterLink class="tab-wuxue" :to="{ name: 'wuxue' }">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M14.5 17.5 3 6V3h3l11.5 11.5" />
+        <path d="m13 19 6-6" />
+        <path d="m16 16 4 4" />
+      </svg>
+      武學
     </RouterLink>
     <RouterLink class="tab-loadout" :to="{ name: 'loadout' }">
       <svg viewBox="0 0 24 24" aria-hidden="true">

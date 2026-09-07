@@ -5,7 +5,7 @@ export const routes: RouteRecordRaw[] = [
   {
     path: '/',
     name: 'home',
-    // 四個連結而已，沒必要延後載入
+    // 五個連結而已，沒必要延後載入
     component: HomeView,
   },
   {
@@ -17,6 +17,11 @@ export const routes: RouteRecordRaw[] = [
     path: '/plan',
     name: 'plan',
     component: () => import('@/views/PlanView.vue'),
+  },
+  {
+    path: '/wuxue',
+    name: 'wuxue',
+    component: () => import('@/views/WuxueListView.vue'),
   },
   {
     path: '/loadout',

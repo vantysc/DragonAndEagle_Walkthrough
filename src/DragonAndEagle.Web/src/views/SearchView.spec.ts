@@ -12,6 +12,27 @@ const results: SearchResponse = {
     { article: 4, articleTitle: '江南', location: '收江南鬼手朱謙', text: '跟鬼手對個話' },
     { article: 7, articleTitle: '江東', location: null, text: '鬼手離隊了' },
   ],
+  wuxue: [
+    {
+      entry: {
+        id: '摘星手',
+        category: '指法',
+        page: 12,
+        stars: 6,
+        power: 260,
+        requires: ['指法≥120'],
+        bonus: '攻擊+3/級，共20級',
+        range: '2格內單體攻擊',
+        trait: '鬼手',
+        effect: '偷取率+10%',
+        source: '江南-王公廟：跟鬼手朱謙學',
+        implemented: true,
+      },
+      stats: [{ stat: '指法', operator: 'AtLeast', value: 120 }],
+      notes: [],
+      recommended: false,
+    },
+  ],
   loadout: [
     {
       item: {
@@ -66,11 +87,11 @@ describe('搜尋頁', () => {
     expect(wrapper.find('.search-input').element).toHaveProperty('value', '鬼手')
   })
 
-  it('配裝自成一區，排在原文上面', async () => {
+  it('武學與配裝各自成一區，都排在原文上面', async () => {
     const { wrapper } = await render()
 
     const headings = wrapper.findAll('h2').map((h) => h.text())
-    expect(headings).toEqual(['配裝（1）', '原文（3）'])
+    expect(headings).toEqual(['武學（1）', '配裝（1）', '原文（3）'])
   })
 
   it('連去配裝表時把關鍵字帶過去', async () => {
@@ -78,6 +99,22 @@ describe('搜尋頁', () => {
 
     const link = wrapper.findAll('a').find((a) => a.text() === '妙手空空')
     expect(link?.attributes('href')).toBe(`/loadout?q=${encodeURIComponent('鬼手')}`)
+  })
+
+  it('連去武學列表時把關鍵字帶過去', async () => {
+    const { wrapper } = await render()
+
+    const link = wrapper.findAll('a').find((a) => a.text() === '摘星手')
+    expect(link?.attributes('href')).toBe(`/wuxue?q=${encodeURIComponent('鬼手')}`)
+  })
+
+  it('武學那張卡講得出星級與去哪學', async () => {
+    const { wrapper } = await render()
+
+    const card = wrapper.get('.panel .hit-kit')
+    expect(card.text()).toContain('指法')
+    expect(card.text()).toContain('★6')
+    expect(card.text()).toContain('王公廟')
   })
 
   it('原文命中依篇分組，段落全文照登', async () => {
@@ -132,13 +169,13 @@ describe('搜尋頁', () => {
   it('沒打字時說清楚搜的範圍，不發請求', async () => {
     const { wrapper } = await render('')
 
-    expect(wrapper.find('.status').text()).toContain('原文與配裝會一起搜')
+    expect(wrapper.find('.status').text()).toContain('原文、武學與配裝會一起搜')
   })
 
   it('零命中時說得出搜的是什麼', async () => {
     fetchMock.mockImplementation(async () => ({
       ok: true,
-      json: async () => ({ query: '沒這東西', articles: [], loadout: [] }),
+      json: async () => ({ query: '沒這東西', articles: [], wuxue: [], loadout: [] }),
     }))
 
     const { wrapper } = await render('?q=沒這東西')
