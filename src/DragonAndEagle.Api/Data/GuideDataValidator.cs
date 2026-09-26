@@ -34,6 +34,21 @@ public static partial class GuideDataValidator
     [GeneratedRegex(@"[<>=≥≤]")]
     private static partial Regex ComparisonOperator { get; }
 
+    /// <summary>
+    /// 隊友名冊數值格的欄名：兩行基本數值，加上一行各人不同的技藝。
+    /// </summary>
+    /// <remarks>
+    /// 跟 <see cref="StatNames"/> 那種「不列舉、新增屬性不必改程式」的原則不衝突：那邊是會隨
+    /// 遊戲更新而長的存檔數值，這裡是一份已經謄完的 15 張表，欄名就這 25 個。封起來擋的是
+    /// 簡繁沒轉乾淨的字——原表是簡體，「剑法」「内力」跟正確的字肉眼幾乎分不出來，
+    /// 而畫面會照樣把錯字顯示出來。
+    /// </remarks>
+    private static readonly HashSet<string> CompanionStatNames =
+    [
+        "等級", "氣血", "內力", "攻擊", "防禦", "臂力", "定力", "身法", "悟性", "根骨", "道德",
+        "劍法", "刀法", "棍杖", "拳掌", "指力", "特殊", "暗器", "音律", "奇門", "醫術", "酒藝", "盜術", "鍛造", "武理",
+    ];
+
     /// <summary>回傳所有問題；沒問題時回空清單。</summary>
     /// <param name="imageRoot">
     /// 圖片根目錄（wwwroot）。給了就順便檢查每張圖真的在硬碟上——圖片路徑是最容易謄錯的一欄。
@@ -49,6 +64,7 @@ public static partial class GuideDataValidator
         ValidateCheckpoints(dataset.MoralityCheckpoints, dataset.Events, problems);
         ValidateLoadout(dataset.Loadout, dataset.Events, dataset.Vocabulary, problems);
         ValidateWuxue(dataset.Wuxue, problems);
+        ValidateCompanions(dataset.Companions, dataset.Events, dataset.Vocabulary, imageRoot, problems);
 
         return problems;
     }
@@ -386,6 +402,143 @@ public static partial class GuideDataValidator
                     $"武學「{w.Id}」的條件「{requirement}」有比較符號卻解析不出來，"
                     + "格式應為「屬性≥數值」，例如「劍法≥160」");
             }
+        }
+    }
+
+    /// <summary>
+    /// 隊友名冊的檢查。
+    /// </summary>
+    /// <remarks>
+    /// 最要緊的是 <c>joins</c> 那兩道：一道跟 <c>locks</c> 一樣對「有沒有選項給得到」，另一道
+    /// 要求那串字裡寫著這個人的名字、稱號或別名。後者擋的是把別人的入隊掛到這個人身上——
+    /// 那種錯每一筆都還是合法資料，不會有別的規則紅，只會讓列表把沒招到的人標成已招募。
+    /// <para>
+    /// 推薦引文要是那則事件裡逐字的一段：改寫過的話，「攻略推薦」就變成謄寫的人自己的評語。
+    /// </para>
+    /// </remarks>
+    private static void ValidateCompanions(
+        IReadOnlyList<CompanionEntry> companions,
+        IReadOnlyList<GuideEvent> events,
+        GuideVocabulary vocabulary,
+        string? imageRoot,
+        List<string> problems)
+    {
+        foreach (var duplicate in Duplicates(companions.Select(c => c.Id)))
+        {
+            problems.Add($"隊友「{duplicate}」重複了");
+        }
+
+        // 圖示是照（頁, 列）那一格裁的，兩個人擠在同一格就有一個人拿到別人的臉
+        foreach (var duplicate in Duplicates(companions.Select(c => (c.Page, c.Row))))
+        {
+            var ids = string.Join("、", companions.Where(c => (c.Page, c.Row) == duplicate).Select(c => c.Id));
+            problems.Add($"第 {duplicate.Page} 張表第 {duplicate.Row} 列被 {ids} 共用，圖示會對錯人");
+        }
+
+        var obtainable = Obtainable(events);
+
+        foreach (var c in companions)
+        {
+            if (c.Page is < 1 or > 15)
+            {
+                problems.Add($"隊友「{c.Id}」的頁碼 {c.Page} 不在 1–15");
+            }
+
+            if (c.Row < 1)
+            {
+                problems.Add($"隊友「{c.Id}」的列號是 {c.Row}，要從 1 起算");
+            }
+
+            if (string.IsNullOrWhiteSpace(c.Join))
+            {
+                problems.Add($"隊友「{c.Id}」沒有寫入隊方法");
+            }
+
+            if (c.Routes.Count == 0)
+            {
+                problems.Add($"隊友「{c.Id}」沒有標路線，原表每一列都有「線」那一欄");
+            }
+
+            foreach (var route in c.Routes.Where(r => !vocabulary.Routes.Contains(r)))
+            {
+                problems.Add(
+                    $"隊友「{c.Id}」標在路線「{route}」，"
+                    + $"但 {GuideDataLoader.VocabularyFileName} 沒有這條路線");
+            }
+
+            foreach (var stat in c.Stats.Keys.Where(k => !CompanionStatNames.Contains(k)))
+            {
+                problems.Add($"隊友「{c.Id}」的數值欄「{stat}」不是原表的欄名，多半是簡繁沒轉乾淨");
+            }
+
+            foreach (var skill in c.Wuxue)
+            {
+                if (skill.Stars is { } stars and (< 1 or > 10))
+                {
+                    problems.Add($"隊友「{c.Id}」的武功「{skill.Name}」星級是 {stars}，原表只到 1–10");
+                }
+            }
+
+            // 原表每個有數值的人都有【特性】那一格，沒有特性也會寫「無戰鬥特性」，兩樣都空就是漏謄。
+            // 招不到的那幾位整格都是空的，所以只問有數值的。
+            if (c.Stats.Count > 0 && c.Traits.Count == 0 && c.TraitsNote is null)
+            {
+                problems.Add($"隊友「{c.Id}」有數值卻沒有特性，原表沒有特性時也會寫「無戰鬥特性」");
+            }
+
+            if (c.Recommend is { } recommend)
+            {
+                var source = events.FirstOrDefault(e => e.Id == recommend.Event);
+
+                if (source is null)
+                {
+                    problems.Add($"隊友「{c.Id}」的攻略推薦說出自事件「{recommend.Event}」，但沒有這個事件");
+                }
+                else if (!Quotable(source).Any(text => text.Contains(recommend.Quote, StringComparison.Ordinal)))
+                {
+                    problems.Add(
+                        $"隊友「{c.Id}」的攻略推薦引文不在事件「{recommend.Event}」的標題或敘述裡"
+                        + "——引文要逐字照抄");
+                }
+            }
+
+            foreach (var join in c.Joins)
+            {
+                if (!obtainable.Contains(join))
+                {
+                    problems.Add(
+                        $"隊友「{c.Id}」的入隊掛在「{join}」上，但沒有任何選項給得到它"
+                        + "——多半是兩邊其中一邊打錯字");
+                }
+
+                if (!NamesOf(c).Any(name => join.Contains(name, StringComparison.Ordinal)))
+                {
+                    problems.Add(
+                        $"隊友「{c.Id}」的入隊掛在「{join}」上，但那串字裡沒有這個人的名字、稱號或別名"
+                        + "——八成是掛到別人身上了");
+                }
+            }
+
+            if (imageRoot is null) continue;
+
+            var portrait = Path.Combine(imageRoot, c.Portrait.Replace('/', Path.DirectorySeparatorChar));
+            if (!File.Exists(portrait)) problems.Add($"隊友「{c.Id}」的圖示「{c.Portrait}」不存在");
+        }
+    }
+
+    /// <summary>攻略推薦的引文可以出自哪幾段字：<see cref="Prose"/> 再加上標題。</summary>
+    /// <remarks>兩位劍神那句「頂級打手 ×2」就寫在標題上。</remarks>
+    private static IEnumerable<string> Quotable(GuideEvent e) => Prose(e).Prepend(e.Title);
+
+    /// <summary>一個隊友在 unlock 字串裡可能被寫成的樣子。</summary>
+    private static IEnumerable<string> NamesOf(CompanionEntry c)
+    {
+        yield return c.Id;
+        if (c.Title is { } title) yield return title;
+
+        foreach (var alias in c.Aliases)
+        {
+            yield return alias;
         }
     }
 

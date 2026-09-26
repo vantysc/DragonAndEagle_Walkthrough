@@ -35,6 +35,14 @@ public sealed record GuideDataset(
     /// </remarks>
     public IReadOnlyList<WuxueEntry> Wuxue { get; init; } = [];
 
+    /// <summary>
+    /// 隊友名冊：TapTap〈隊友篇〉15 張表的 100 名，含招不到與圖鑑外的。
+    /// </summary>
+    /// <remarks>
+    /// 走 init 屬性的理由同上：多數測試不在乎它。
+    /// </remarks>
+    public IReadOnlyList<CompanionEntry> Companions { get; init; } = [];
+
     /// <summary>依攻略建議的執行順序排好的事件。</summary>
     public IReadOnlyList<GuideEvent> InOrder => field ??= [.. Events.OrderBy(e => e.Order)];
 

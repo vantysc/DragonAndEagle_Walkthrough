@@ -570,6 +570,246 @@ public class GuideDataValidatorTests
         Assert.That(GuideDataValidator.Validate(dataset), Has.One.Contains("28"));
     }
 
+    private static CompanionEntry Companion(
+        string id,
+        int page = 1,
+        int row = 1,
+        string[]? routes = null,
+        string join = "測試用",
+        string[]? joins = null) =>
+        new()
+        {
+            Id = id,
+            Page = page,
+            Row = row,
+            Routes = routes ?? ["羽衣線"],
+            Join = join,
+            Joins = joins ?? [],
+        };
+
+    /// <summary>照 companions/04.json 那筆謄的，每一欄都填：正常資料那條要它一欄不漏地過。</summary>
+    private static CompanionEntry 夜希夷 =>
+        Companion("夜希夷", page: 4, row: 3, joins: ["夜妹子", "夜遊狐入隊"]) with
+        {
+            Title = "夜遊狐",
+            Aliases = ["夜妹子", "阿狐"],
+            Stats = new Dictionary<string, int> { ["等級"] = 9, ["內力"] = 588, ["暗器"] = 78 },
+            Traits = [new CompanionTrait { Name = "遊狐藏身", Effect = "無視阻擋" }],
+            Wuxue = [new CompanionSkill { Stars = 3, Name = "羽衣刀法" }],
+            Recommend = new CompanionRecommend { Quote = "夜妹子其實挺好用", Event = "a01-31" },
+        };
+
+    /// <summary>
+    /// 夜希夷的兩個 unlock 各由一個選項給，推薦引文寫在 note 裡；兩位劍神那句只寫在標題上。
+    /// </summary>
+    private static GuideDataset WithCompanions(params CompanionEntry[] companions) =>
+        new(
+            [
+                GuideEventBuilder.An("a01-31").At(10)
+                    .Noting("夜妹子其實挺好用，這條攻略選救她。")
+                    .Choosing(
+                        new GuideChoice { Text = "帶她走", Unlocks = ["夜妹子"] },
+                        new GuideChoice { Text = "對話", Unlocks = ["夜遊狐入隊"] }),
+                GuideEventBuilder.An("a14-21").At(20).Titled("還可以邀請二位入隊：頂級打手 ×2"),
+            ],
+            [],
+            new GuideVocabulary { Routes = ["羽衣線", "破廟線"], Origins = [] })
+        {
+            Companions = companions,
+        };
+
+    [Test]
+    public void 正常的隊友資料沒有問題()
+    {
+        Assert.That(GuideDataValidator.Validate(WithCompanions(夜希夷)), Is.Empty);
+    }
+
+    [Test]
+    public void 隊友重複時會被抓出來()
+    {
+        var dataset = WithCompanions(Companion("夜希夷", row: 1), Companion("夜希夷", row: 2));
+
+        Assert.That(GuideDataValidator.Validate(dataset), Has.One.Contains("夜希夷").And.One.Contains("重複"));
+    }
+
+    [Test]
+    public void 兩個人擠在同一格時會被抓出來()
+    {
+        // 圖示是照（頁, 列）那一格裁的，其中一個人會拿到別人的臉
+        var dataset = WithCompanions(Companion("夜希夷", page: 4, row: 3), Companion("童養吾", page: 4, row: 3));
+
+        Assert.That(
+            GuideDataValidator.Validate(dataset),
+            Has.One.Contains("第 4 張表第 3 列").And.One.Contains("夜希夷、童養吾"));
+    }
+
+    [Test]
+    public void 頁碼與列號超出原表範圍時會被抓出來()
+    {
+        var dataset = WithCompanions(Companion("夜希夷", page: 16), Companion("童養吾", row: 0));
+
+        Assert.That(GuideDataValidator.Validate(dataset), Has.One.Contains("頁碼 16").And.One.Contains("列號是 0"));
+    }
+
+    [Test]
+    public void 沒寫入隊方法時會被抓出來()
+    {
+        var dataset = WithCompanions(Companion("夜希夷", join: " "));
+
+        Assert.That(GuideDataValidator.Validate(dataset), Has.One.Contains("沒有寫入隊方法"));
+    }
+
+    [Test]
+    public void 沒標路線或路線打錯字時會被抓出來()
+    {
+        // 「缐」是「線」的異體，肉眼幾乎看不出來，路線篩選卻會把這個人漏掉
+        var dataset = WithCompanions(
+            Companion("夜希夷", routes: []),
+            Companion("童養吾", row: 2, routes: ["羽衣缐"]));
+
+        Assert.That(GuideDataValidator.Validate(dataset), Has.One.Contains("沒有標路線").And.One.Contains("羽衣缐"));
+    }
+
+    [Test]
+    public void 數值欄名沒轉成繁體時會被抓出來()
+    {
+        // 原表是簡體。「内力」跟「內力」只差一筆，畫面會照樣把錯字顯示出來。
+        var dataset = WithCompanions(夜希夷 with
+        {
+            Stats = new Dictionary<string, int> { ["等級"] = 9, ["内力"] = 588 },
+        });
+
+        Assert.That(GuideDataValidator.Validate(dataset), Has.One.Contains("「内力」"));
+    }
+
+    [Test]
+    public void 武功星級超出範圍時會被抓出來()
+    {
+        var dataset = WithCompanions(夜希夷 with { Wuxue = [new CompanionSkill { Stars = 30, Name = "羽衣刀法" }] });
+
+        Assert.That(GuideDataValidator.Validate(dataset), Has.One.Contains("羽衣刀法").And.One.Contains("30"));
+    }
+
+    [Test]
+    public void 有數值卻沒有特性時會被抓出來()
+    {
+        var dataset = WithCompanions(夜希夷 with { Traits = [] });
+
+        Assert.That(GuideDataValidator.Validate(dataset), Has.One.Contains("沒有特性"));
+    }
+
+    [Test]
+    public void 寫明無戰鬥特性或整格空白的不算漏謄()
+    {
+        // 前者是原表的字面；後者是招不到的那幾位，原表那一整格都是空的
+        var dataset = WithCompanions(
+            夜希夷 with { Traits = [], TraitsNote = "無戰鬥特性" },
+            Companion("林風眠", row: 2) with { Recruitable = false });
+
+        Assert.That(GuideDataValidator.Validate(dataset), Is.Empty);
+    }
+
+    [Test]
+    public void 推薦指到不存在的事件時會被抓出來()
+    {
+        var dataset = WithCompanions(夜希夷 with
+        {
+            Recommend = new CompanionRecommend { Quote = "夜妹子其實挺好用", Event = "a99-99" },
+        });
+
+        Assert.That(GuideDataValidator.Validate(dataset), Has.One.Contains("a99-99"));
+    }
+
+    [Test]
+    public void 推薦引文改寫過時會被抓出來()
+    {
+        // 「挺好用」寫成「很好用」，那句「攻略推薦」就成了謄寫的人自己的評語
+        var dataset = WithCompanions(夜希夷 with
+        {
+            Recommend = new CompanionRecommend { Quote = "夜妹子其實很好用", Event = "a01-31" },
+        });
+
+        Assert.That(GuideDataValidator.Validate(dataset), Has.One.Contains("逐字照抄"));
+    }
+
+    [Test]
+    public void 推薦引文出自事件標題也算數()
+    {
+        var dataset = WithCompanions(Companion("南無量劍神") with
+        {
+            Recommend = new CompanionRecommend { Quote = "頂級打手 ×2", Event = "a14-21" },
+        });
+
+        Assert.That(GuideDataValidator.Validate(dataset), Is.Empty);
+    }
+
+    [Test]
+    public void 入隊掛在沒有選項給得到的字串上時會被抓出來()
+    {
+        // 「入」打成「人」：這個人永遠算不出已招募，而畫面上什麼都不會說
+        var dataset = WithCompanions(夜希夷 with { Joins = ["夜遊狐人隊"] });
+
+        Assert.That(GuideDataValidator.Validate(dataset), Has.One.Contains("夜遊狐人隊").And.One.Contains("給得到"));
+    }
+
+    [Test]
+    public void 入隊掛到別人身上時會被抓出來()
+    {
+        // 兩邊都是合法資料，別的規則都不會紅——列表只會把沒招到的童養吾標成已招募
+        var dataset = WithCompanions(Companion("童養吾", joins: ["夜遊狐入隊"]));
+
+        Assert.That(GuideDataValidator.Validate(dataset), Has.One.Contains("掛到別人身上"));
+    }
+
+    [Test]
+    public void 入隊字串只寫稱號或別名也對得上()
+    {
+        // 夜希夷的兩個 unlock 都沒寫本名：「夜妹子」是別名，「夜遊狐入隊」是稱號。
+        // 拿掉其中一樣，對應的那個就對不上了——兩條路都有在算。
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                GuideDataValidator.Validate(WithCompanions(夜希夷 with { Title = null })),
+                Has.One.Contains("「夜遊狐入隊」"));
+            Assert.That(
+                GuideDataValidator.Validate(WithCompanions(夜希夷 with { Aliases = [] })),
+                Has.One.Contains("「夜妹子」"));
+        });
+    }
+
+    [Test]
+    public void 圖示不存在時會被抓出來()
+    {
+        var root = Directory.CreateTempSubdirectory().FullName;
+        try
+        {
+            Assert.That(
+                GuideDataValidator.Validate(WithCompanions(夜希夷), root),
+                Has.One.Contains("img/companions/04-3.jpg"));
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Test]
+    public void 圖示存在時不會被誤報()
+    {
+        var root = Directory.CreateTempSubdirectory().FullName;
+        try
+        {
+            Directory.CreateDirectory(Path.Combine(root, "img", "companions"));
+            File.WriteAllText(Path.Combine(root, "img", "companions", "04-3.jpg"), "");
+
+            Assert.That(GuideDataValidator.Validate(WithCompanions(夜希夷), root), Is.Empty);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
     [Test]
     public void EnsureValid_把所有問題一次列在例外訊息裡()
     {

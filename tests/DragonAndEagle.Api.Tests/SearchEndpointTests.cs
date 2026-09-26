@@ -138,11 +138,12 @@ public class SearchEndpointTests
             Assert.That(results.Articles, Is.Empty);
             Assert.That(results.Loadout, Is.Empty);
             Assert.That(results.Wuxue, Is.Empty, "空字串會命中整份圖鑑，回整包沒有意義");
+            Assert.That(results.Companions, Is.Empty);
         });
     }
 
     [Test]
-    public async Task 搜不到的字回空的三袋_不是錯誤()
+    public async Task 搜不到的字回空的四袋_不是錯誤()
     {
         var results = await Search("這個字串全站都不會有ZZZ");
 
@@ -151,6 +152,32 @@ public class SearchEndpointTests
             Assert.That(results.Articles, Is.Empty);
             Assert.That(results.Loadout, Is.Empty);
             Assert.That(results.Wuxue, Is.Empty);
+            Assert.That(results.Companions, Is.Empty);
+        });
+    }
+
+    [Test]
+    public async Task 原文的叫法搜得到隊友()
+    {
+        // 原文通篇叫他「鬼手」，名冊的 id 是圖鑑寫的「朱謙」——兩邊靠別名接起來
+        var results = await Search("鬼手");
+
+        Assert.That(results.Companions.Select(c => c.Entry.Id), Does.Contain("朱謙"));
+    }
+
+    [Test]
+    public async Task 隊友命中帶得出入隊事件_跟列表同一個形狀()
+    {
+        // 搜尋回的隊友跟 /api/companions 是同一份（Program.cs 共用，不另外投影），
+        // 這裡確定共用的那份真的解析過入隊事件，而不是只有原表那一列
+        var row = (await Search("鬼手")).Companions.Single(c => c.Entry.Id == "朱謙");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(row.Joins, Is.Not.Empty);
+            Assert.That(row.Joins.Select(j => j.Article), Has.All.GreaterThan(0));
+            Assert.That(row.Joins.Select(j => j.EventTitle), Has.All.Not.Empty);
+            Assert.That(row.Entry.Portrait, Is.EqualTo("img/companions/10-1.jpg"));
         });
     }
 

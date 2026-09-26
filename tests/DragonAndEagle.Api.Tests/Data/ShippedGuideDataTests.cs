@@ -1361,6 +1361,180 @@ public class ShippedGuideDataTests
     }
 
     [Test]
+    public void 隊友名冊每條路線的人數都對得上封面那張表()
+    {
+        // 跟武學圖鑑那條同一個道理：少謄一列，剩下的 99 筆每一筆都還是合法的。〈隊友篇〉的
+        // 封面列了每條路線有幾個人，拿它當外部對照。跨線的人每條線各算一次，所以合計是
+        // 120 而不是 100。
+        var counts = Dataset.Companions
+            .SelectMany(c => c.Routes)
+            .GroupBy(r => r)
+            .ToDictionary(g => g.Key, g => g.Count());
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(counts, Is.EqualTo(new Dictionary<string, int>
+            {
+                ["破廟線"] = 50,
+                ["羽衣線"] = 5,
+                ["金烏線"] = 9,
+                ["少林寺線"] = 9,
+                ["全真線"] = 5,
+                ["衡山線"] = 6,
+                ["東書線"] = 9,
+                ["西博線"] = 5,
+                ["北孤線"] = 2,
+                ["小江東線"] = 20,
+            }));
+
+            Assert.That(Dataset.Companions, Has.Count.EqualTo(100));
+
+            // 15 張圖一張一個檔：第 1 張開頭那列是說明，所以只有 6 名；最後一張剩 3 名。
+            // 路線人數對了但這條紅，就是有人被謄進了隔壁那一頁。
+            Assert.That(
+                Dataset.Companions.GroupBy(c => c.Page).OrderBy(g => g.Key).Select(g => (g.Key, g.Count())),
+                Is.EqualTo(Enumerable.Range(1, 15).Select(page => (page, page switch { 1 => 6, 15 => 3, _ => 7 }))));
+
+            // 列號跳號的話，圖示會從那一格起整排對到下一個人
+            Assert.That(
+                Dataset.Companions
+                    .GroupBy(c => c.Page)
+                    .Where(g => !g.Select(c => c.Row).Order().SequenceEqual(Enumerable.Range(1, g.Count())))
+                    .Select(g => g.Key),
+                Is.Empty,
+                "這幾頁的列號沒有從 1 連號排下去");
+        });
+    }
+
+    [Test]
+    public void 招不到與圖鑑外的就是原表標的那幾位()
+    {
+        // 旗標只照原表的字面，不是謄寫的人自己判斷。這幾位是名冊上僅有的特例，寫死在這裡，
+        // 哪天有人順手多標一個就會紅。
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                Dataset.Companions.Where(c => !c.Recruitable).Select(c => c.Id),
+                Is.EquivalentTo(new[] { "林風眠", "獨孤涉", "宮衍行" }));
+            Assert.That(
+                Dataset.Companions.Where(c => c.OutsideCodex).Select(c => c.Id),
+                Is.EquivalentTo(new[] { "吳米可", "菜園老僧" }));
+        });
+    }
+
+    [Test]
+    public void 攻略推薦就是原文明講好用的那十三位()
+    {
+        // 推薦是從 22 篇原文裡找出來的正面評語，不是謄寫的人的眼光，所以名單是固定的。
+        // 引文有沒有逐字照抄歸驗證器管；這裡管的是沒有人被悄悄加進來或拿掉。
+        Assert.That(
+            Dataset.Companions.Where(c => c.Recommend is not null).Select(c => c.Id),
+            Is.EquivalentTo(new[]
+            {
+                "夜希夷", "王害風", "靈蹤禪師", "夜笠辰", "包狗兒", "黑無常", "紫髯龍王",
+                "小雪球", "石彥章", "坦夫", "麻姑", "南無量劍神", "北白地劍神",
+            }));
+    }
+
+    [Test]
+    public void 隊友圖示資料夾裡沒有沒人用的檔()
+    {
+        // 驗證器只查得到「每個人的圖在不在」，查不到反方向：重裁時列號改了，舊檔名還留在
+        // 資料夾裡，出貨時就多帶一張誰都不是的臉。這種檔不會讓任何東西壞掉，所以只有這條抓得到。
+        var environment = _factory.Services.GetRequiredService<IWebHostEnvironment>();
+        var folder = Path.Combine(environment.WebRootPath, "img", "companions");
+
+        var used = Dataset.Companions.Select(c => Path.GetFileName(c.Portrait)).ToHashSet();
+        var orphans = Directory.EnumerateFiles(folder)
+            .Select(f => Path.GetFileName(f))
+            .Where(f => !used.Contains(f))
+            .ToList();
+
+        Assert.That(orphans, Is.Empty, () => $"沒人用的圖示：{string.Join("、", orphans)}");
+    }
+
+    [Test]
+    public async Task 隊友_api_入隊與推薦都解析成事件標題與篇號()
+    {
+        // 列表畫「對應事件：「標題」・第 N 篇」只靠這包，沒有第二次請求可以補
+        var client = _factory.CreateClient();
+
+        var rows = await client.GetFromJsonAsync<List<CompanionRow>>("/api/companions", Json);
+
+        Assert.That(rows, Is.Not.Null.And.Not.Empty);
+        Assert.Multiple(() =>
+        {
+            Assert.That(rows!.Select(r => r.Entry.Id), Is.Unique);
+            Assert.That(rows, Has.Count.EqualTo(Dataset.Companions.Count));
+
+            // 驗證器保證每個 join 都有選項給得到，所以每個都至少落在一則事件上
+            Assert.That(
+                rows.Where(r => r.Entry.Joins.Except(r.Joins.Select(j => j.Unlock)).Any()).Select(r => r.Entry.Id),
+                Is.Empty,
+                "這幾位有 join 沒解析出事件");
+
+            Assert.That(
+                rows.SelectMany(r => r.Joins),
+                Has.All.Matches<CompanionJoin>(j =>
+                    Dataset.FindEvent(j.EventId) is { } e && e.Title == j.EventTitle && e.Article == j.Article));
+
+            Assert.That(
+                rows.Where(r => r.Entry.Recommend is not null && r.Recommend is null).Select(r => r.Entry.Id),
+                Is.Empty,
+                "這幾位有推薦卻沒解析出出處");
+
+            // 兩種認法前端都用得到：落在分歧上的看記下的選擇，其餘的看勾了完成
+            Assert.That(
+                rows.SelectMany(r => r.Joins).Select(j => j.Branch).Distinct(),
+                Is.EquivalentTo(new[] { true, false }));
+        });
+    }
+
+    [Test]
+    public async Task 隊友的_JSON_欄位名稱跟前端手抄的那份型別對得上()
+    {
+        // 理由同計畫那條：api/companions.ts 是照著 C# 手抄的。portrait 是唯讀計算屬性，
+        // 哪天被標成 JsonIgnore，整欄圖示會靜靜變成破圖。
+        var client = _factory.CreateClient();
+        using var json = JsonDocument.Parse(await client.GetStringAsync("/api/companions"));
+
+        var rows = json.RootElement.EnumerateArray().ToList();
+        var zhuQian = rows.Single(r => r.GetProperty("entry").GetProperty("id").GetString() == "朱謙");
+
+        Assert.Multiple(() =>
+        {
+            var entry = zhuQian.GetProperty("entry");
+            foreach (var name in (string[])
+                ["id", "title", "aliases", "page", "row", "routes", "outsideCodex", "stats", "traits", "wuxue",
+                 "join", "recruitable", "leaves", "filler", "joins", "portrait"])
+            {
+                Assert.That(entry.TryGetProperty(name, out _), Is.True, $"entry 少了 {name}");
+            }
+
+            Assert.That(entry.GetProperty("portrait").GetString(), Is.EqualTo("img/companions/10-1.jpg"));
+
+            // 數值的 key 是原表的欄名，順序也是原表的——命名原則或換成排序過的字典都不能動到它
+            Assert.That(
+                entry.GetProperty("stats").EnumerateObject().Select(p => p.Name).Take(3),
+                Is.EqualTo(new[] { "等級", "氣血", "內力" }));
+
+            var join = zhuQian.GetProperty("joins")[0];
+            foreach (var name in (string[])["unlock", "eventId", "eventTitle", "article", "branch"])
+            {
+                Assert.That(join.TryGetProperty(name, out _), Is.True, $"joins[] 少了 {name}");
+            }
+
+            var recommend = rows
+                .Select(r => r.GetProperty("recommend"))
+                .First(r => r.ValueKind == JsonValueKind.Object);
+            foreach (var name in (string[])["quote", "eventId", "eventTitle", "article"])
+            {
+                Assert.That(recommend.TryGetProperty(name, out _), Is.True, $"recommend 少了 {name}");
+            }
+        });
+    }
+
+    [Test]
     public void 每個分級都有事件_沒有哪一類被漏標()
     {
         // 每一筆都是手標的。整類都空掉多半是標漏了，而不是攻略裡真的沒有。
@@ -1496,6 +1670,7 @@ public class ShippedGuideDataTests
     [TestCase("/api/events")]
     [TestCase("/api/loadout")]
     [TestCase("/api/wuxue")]
+    [TestCase("/api/companions")]
     public async Task 內容那幾包帶_ETag_第二次只回_304(string url)
     {
         // 內容整個部署期間不變，前端拿一次就夠。這是拆開 /api/plan 之後另一半的省法：

@@ -16,6 +16,7 @@ public sealed class GuideDataLoader
 {
     public const string EventsDirectoryName = "events";
     public const string WuxueDirectoryName = "wuxue";
+    public const string CompanionsDirectoryName = "companions";
     public const string MoralityFileName = "morality.json";
     public const string VocabularyFileName = "vocabulary.json";
     public const string LoadoutFileName = "loadout.json";
@@ -40,23 +41,32 @@ public sealed class GuideDataLoader
             Path.Combine(dataDirectory, EventsDirectoryName), "事件");
         var wuxue = ReadDirectory<WuxueEntry>(
             Path.Combine(dataDirectory, WuxueDirectoryName), "武學");
+        var companions = ReadDirectory<CompanionEntry>(
+            Path.Combine(dataDirectory, CompanionsDirectoryName), "隊友");
         var checkpoints = ReadArray<MoralityCheckpoint>(Path.Combine(dataDirectory, MoralityFileName));
         var vocabulary = Read<GuideVocabulary>(Path.Combine(dataDirectory, VocabularyFileName));
         var loadout = ReadArray<LoadoutItem>(Path.Combine(dataDirectory, LoadoutFileName));
 
         return GuideDataValidator.EnsureValid(
-            new GuideDataset(events, checkpoints, vocabulary) { Loadout = loadout, Wuxue = wuxue },
+            new GuideDataset(events, checkpoints, vocabulary)
+            {
+                Loadout = loadout,
+                Wuxue = wuxue,
+                Companions = companions,
+            },
             imageRoot);
     }
 
     /// <summary>
     /// 一個目錄底下所有 <c>.json</c> 串成一份清單：事件是一篇一個檔
-    /// （<c>events/00.json</c> … <c>21.json</c>），武學是一頁一個檔（<c>wuxue/01.json</c> … <c>27.json</c>）。
+    /// （<c>events/00.json</c> … <c>21.json</c>），武學與隊友是一頁一個檔
+    /// （<c>wuxue/01.json</c> … <c>27.json</c>、<c>companions/01.json</c> … <c>15.json</c>）。
     /// </summary>
     /// <remarks>
-    /// 兩份資料都大到不能擠在單一檔案裡——22 篇事件是兩萬行，375 部武學也差不多。
+    /// 事件與武學都大到不能擠在單一檔案裡——22 篇事件是兩萬行，375 部武學也差不多。
     /// 找一筆要掃全檔，改壞了也看不出 diff。拆開之後，謄一篇（一頁）就是加一個檔，
-    /// 而且校稿時是「開第 N 張圖、開第 N 個檔」的 1:1 對照。
+    /// 而且校稿時是「開第 N 張圖、開第 N 個檔」的 1:1 對照。隊友只有一百名，拆開是為了
+    /// 後面那一半。
     ///
     /// 檔名只決定串接與報錯的順序，事件真正的先後看 <c>order</c>（<see cref="GuideDataset.InOrder"/>
     /// 會重排）。用 <see cref="StringComparer.Ordinal"/> 是因為檔名是補零的兩位數，

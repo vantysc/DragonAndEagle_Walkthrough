@@ -17,17 +17,22 @@ public class GuideDataLoaderTests
         _root = Path.Combine(Path.GetTempPath(), $"dae-{Guid.NewGuid():N}");
         Directory.CreateDirectory(Path.Combine(_root, GuideDataLoader.EventsDirectoryName));
         Directory.CreateDirectory(Path.Combine(_root, GuideDataLoader.WuxueDirectoryName));
+        Directory.CreateDirectory(Path.Combine(_root, GuideDataLoader.CompanionsDirectoryName));
 
-        // 這幾個不是這組測試的主角，給最小的合法內容就好。武學跟事件走同一支
-        // ReadDirectory，空目錄一樣會炸，所以得放一筆進去。
+        // 這幾個不是這組測試的主角，給最小的合法內容就好。武學與隊友跟事件走同一支
+        // ReadDirectory，空目錄一樣會炸，所以各得放一筆進去。隊友一定要標路線，
+        // 路線又得在 vocabulary 裡，所以 vocabulary 不能是空的。
         File.WriteAllText(
             Path.Combine(_root, GuideDataLoader.WuxueDirectoryName, "01.json"),
             """[{ "id": "測試劍法", "category": "劍法", "page": 1, "stars": 1, "power": 0, "source": "測試" }]""");
+        File.WriteAllText(
+            Path.Combine(_root, GuideDataLoader.CompanionsDirectoryName, "01.json"),
+            """[{ "id": "測試隊友", "page": 1, "row": 1, "routes": ["破廟線"], "join": "測試" }]""");
         File.WriteAllText(Path.Combine(_root, GuideDataLoader.MoralityFileName), "[]");
         File.WriteAllText(Path.Combine(_root, GuideDataLoader.LoadoutFileName), "[]");
         File.WriteAllText(
             Path.Combine(_root, GuideDataLoader.VocabularyFileName),
-            """{ "routes": [], "origins": [] }""");
+            """{ "routes": ["破廟線"], "origins": [] }""");
     }
 
     [TearDown]

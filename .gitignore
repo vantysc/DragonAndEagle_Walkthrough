@@ -21,6 +21,10 @@ src/DragonAndEagle.Api/wwwroot/assets/
 src/DragonAndEagle.Api/wwwroot/index.html
 src/DragonAndEagle.Api/wwwroot/favicon.svg
 
+# 裁隊友頭像的工具：下載的原圖與產出的檢查表都是隨時能重新產生的中間產物
+tools/PortraitCrop/source/
+tools/PortraitCrop/out/
+
 # 環境設定（含 API 金鑰，絕不進版控）
 appsettings.Development.json
 appsettings.Local.json

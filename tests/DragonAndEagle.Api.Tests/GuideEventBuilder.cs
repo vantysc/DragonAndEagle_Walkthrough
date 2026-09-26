@@ -14,6 +14,7 @@ internal sealed class GuideEventBuilder
     // 挑「取得」當預設是因為它是最不特別的那個：不像 瑣事／回訪 會被收起來，
     // 也不像 決策 會被特別對待，用它當背景值才不會讓別的測試意外測到分級的副作用。
     private EventKind _kind = EventKind.取得;
+    private int _article;
     private int _order;
     private bool _missable;
     private bool _newGamePlus;
@@ -43,6 +44,12 @@ internal sealed class GuideEventBuilder
     public GuideEventBuilder At(int order)
     {
         _order = order;
+        return this;
+    }
+
+    public GuideEventBuilder FromArticle(int article)
+    {
+        _article = article;
         return this;
     }
 
@@ -113,6 +120,7 @@ internal sealed class GuideEventBuilder
         Region = _region,
         Location = _location,
         Kind = _kind,
+        Article = _article,
         Order = _order,
         Requires = _requires,
         Routes = _routes,

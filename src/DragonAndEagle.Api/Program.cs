@@ -106,14 +106,22 @@ var wuxueRows = dataset.Wuxue
     })
     .ToList();
 
-// 搜尋回的配裝與武學要跟 /api/loadout、/api/wuxue 長得一模一樣（前端同一個元件在畫），
-// 所以共用上面那兩份，不另外投影一次
+// 隊友的入隊與推薦都是事件 id，在這裡換成標題與篇號，前端才不必為了一百名隊友抓整包事件
+var catalog = new CompanionCatalog(dataset);
+var companionRows = dataset.Companions
+    .Select(c => new CompanionRow(c, catalog.JoinsOf(c), catalog.SourceOf(c)))
+    .ToList();
+
+// 搜尋回的配裝、武學與隊友要跟 /api/loadout、/api/wuxue、/api/companions 長得一模一樣
+// （前端拿同一個型別去讀），所以共用上面那幾份，不另外投影一次
 var loadoutById = loadoutEntries.ToDictionary(e => e.Item.Id);
 var wuxueById = wuxueRows.ToDictionary(r => r.Entry.Id);
+var companionById = companionRows.ToDictionary(r => r.Entry.Id);
 
 var eventsETag = ETagOf(dataset.InOrder, jsonOptions);
 var loadoutETag = ETagOf(loadoutEntries, jsonOptions);
 var wuxueETag = ETagOf(wuxueRows, jsonOptions);
+var companionsETag = ETagOf(companionRows, jsonOptions);
 
 if (app.Environment.IsDevelopment())
 {
@@ -154,6 +162,11 @@ app.MapGet("/api/loadout", (HttpRequest request) => Cacheable(request, loadoutET
 app.MapGet("/api/wuxue", (HttpRequest request) => Cacheable(request, wuxueETag, wuxueRows))
     .WithName("GetWuxue");
 
+// 隊友名冊：100 名全列，含招不到與圖鑑外的。「已招募」吃的是玩家存檔，所以不在這裡算——
+// 這包跟 /api/wuxue 一樣是不吃存檔的靜態資料，只附上前端判斷時要用的事件與分歧資訊。
+app.MapGet("/api/companions", (HttpRequest request) => Cacheable(request, companionsETag, companionRows))
+    .WithName("GetCompanions");
+
 // 全站搜尋。q 空白時回空結果而不是 400——前端輸入框一清空就是這個狀態，那不是錯誤。
 app.MapGet("/api/search", (string? q, GuideSearch search) =>
 {
@@ -163,7 +176,8 @@ app.MapGet("/api/search", (string? q, GuideSearch search) =>
         Query: q?.Trim() ?? "",
         Articles: results.Articles,
         Loadout: [.. results.Loadout.Select(i => loadoutById[i.Id])],
-        Wuxue: [.. results.Wuxue.Select(w => wuxueById[w.Id])]);
+        Wuxue: [.. results.Wuxue.Select(w => wuxueById[w.Id])],
+        Companions: [.. results.Companions.Select(c => companionById[c.Id])]);
 })
     .WithName("Search");
 

@@ -60,6 +60,29 @@ public class GuideSearchTests
         IEnumerable<LoadoutItem> loadout) =>
         new([.. events], [], GuideVocabulary.Empty) { Loadout = [.. loadout] };
 
+    private static GuideDataset CompanionsOf(params CompanionEntry[] companions) =>
+        new([], [], GuideVocabulary.Empty) { Companions = companions };
+
+    // 照 companions/10.json 的朱謙，另補一句 note 好測那一欄
+    private static readonly CompanionEntry 朱謙 = new()
+    {
+        Id = "朱謙",
+        Title = "江南鬼手",
+        Aliases = ["鬼手"],
+        Page = 10,
+        Row = 1,
+        Routes = ["破廟線"],
+        Age = "20",
+        Stance = "宋",
+        Identity = "江南神偷、嘉興七俠之一",
+        Bio = "自小與母親相依為命，因曾偷得東書林風眠說話裸衣美人圖而名噪江東。",
+        Stats = new Dictionary<string, int> { ["等級"] = 20, ["盜術"] = 94 },
+        Traits = [new CompanionTrait { Name = "進退有道", Effect = "擊殺敵人後額外移動1次" }],
+        Wuxue = [new CompanionSkill { Stars = 3, Name = "妙手空空", Note = "收集神技！戰鬥中偷取敵人物品" }],
+        Join = "雙主線-夜探黑風寨：到江夏渡口，幫江南鬼手趕雞選「圖利」，道德≤5邀請江南鬼手入隊。",
+        Note = "江湖線-破廟大俠結局時會退出隊伍",
+    };
+
     [Test]
     public void 命中的段落帶得出篇名與地點麵包屑()
     {
@@ -109,6 +132,45 @@ public class GuideSearchTests
         {
             Assert.That(results.Articles, Is.Empty);
             Assert.That(results.Loadout, Is.Empty);
+            Assert.That(results.Wuxue, Is.Empty);
+            Assert.That(results.Companions, Is.Empty);
+        });
+    }
+
+    [Test]
+    public void 隊友搜得到原文用的別名()
+    {
+        // 原文叫的是「鬼手」，圖鑑寫的是「朱謙」。稱號與入隊方法裡也寫著鬼手，
+        // 所以先拿掉它們，確定接住的是別名那一欄。
+        var dataset = CompanionsOf(朱謙 with { Title = null, Join = "到江夏渡口幫忙趕雞。" });
+
+        Assert.That(Search(dataset).Search("鬼手").Companions.Select(c => c.Id), Is.EqualTo(new[] { "朱謙" }));
+    }
+
+    [Test]
+    public void 隊友搜得到身份_小傳_特性_武功與入隊()
+    {
+        var search = Search(CompanionsOf(朱謙));
+
+        Assert.Multiple(() =>
+        {
+            foreach (var query in new[] { "江南神偷", "裸衣美人圖", "進退有道", "額外移動", "妙手空空", "夜探黑風寨", "破廟大俠" })
+            {
+                Assert.That(search.Search(query).Companions, Has.Count.EqualTo(1), query);
+            }
+        });
+    }
+
+    [Test]
+    public void 隊友的數值_年齡與立場不進搜尋()
+    {
+        // 一百人裡有 55 個立場是「宋」，數字更是人人都有——進來的話搜什麼都回半份名冊
+        var search = Search(CompanionsOf(朱謙));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(search.Search("宋").Companions, Is.Empty);
+            Assert.That(search.Search("20").Companions, Is.Empty);
         });
     }
 

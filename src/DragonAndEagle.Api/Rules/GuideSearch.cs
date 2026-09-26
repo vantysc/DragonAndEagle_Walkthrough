@@ -8,13 +8,13 @@ namespace DragonAndEagle.Api.Rules;
 public sealed record ArticleHit(int Article, string ArticleTitle, string? Location, string Text);
 
 /// <summary>
-/// 三種語料各一袋：原文、配裝、武學。
+/// 四種語料各一袋：原文、配裝、武學、隊友。
 /// </summary>
 /// <remarks>
-/// 分袋的標準是「點下去會到哪一頁」。原本還有第四袋「事件」，拿掉了：事件卡上沒有自己的
+/// 分袋的標準是「點下去會到哪一頁」。原本還有一袋「事件」，拿掉了：事件卡上沒有自己的
 /// 深連結，點下去也只是跳到它出自的那一篇原文，所以那一袋跟原文那一袋指到同一個地方，
-/// 只是把同一件事列兩次。配裝與武學不一樣——它們分別連到 <c>/loadout</c> 與 <c>/wuxue</c>，
-/// 是另外兩個頁面、另外兩份整理。
+/// 只是把同一件事列兩次。配裝、武學與隊友不一樣——它們分別連到 <c>/loadout</c>、
+/// <c>/wuxue</c> 與 <c>/companions</c>，是另外三個頁面、另外三份整理。
 /// <para>
 /// 武學也不能併進配裝那一袋：同一個名字在兩邊的意思不同，配裝那筆說的是「該不該帶」，
 /// 圖鑑那筆說的是「幾星、什麼條件、去哪學」，而且圖鑑有另外一百多部配裝根本沒收。
@@ -23,10 +23,11 @@ public sealed record ArticleHit(int Article, string ArticleTitle, string? Locati
 public sealed record SearchResults(
     IReadOnlyList<ArticleHit> Articles,
     IReadOnlyList<LoadoutItem> Loadout,
-    IReadOnlyList<WuxueEntry> Wuxue);
+    IReadOnlyList<WuxueEntry> Wuxue,
+    IReadOnlyList<CompanionEntry> Companions);
 
 /// <summary>
-/// 全站搜尋：22 篇原文，加上整份配裝表與武學圖鑑。
+/// 全站搜尋：22 篇原文，加上整份配裝表、武學圖鑑與隊友名冊。
 /// </summary>
 /// <remarks>
 /// 就是一次子字串掃描——不建索引、不分詞、不算相關度。語料只有 284 KB，而且啟動時
@@ -61,12 +62,13 @@ public sealed partial class GuideSearch(GuideDataset dataset, ArticleLibrary art
         // 空字串會命中所有東西，回整包語料沒有意義。回空結果而不是 400，前端的空狀態
         // 就不必再處理一種錯誤。
         var q = query?.Trim();
-        if (string.IsNullOrEmpty(q)) return new SearchResults([], [], []);
+        if (string.IsNullOrEmpty(q)) return new SearchResults([], [], [], []);
 
         return new SearchResults(
             Articles: [.. Paragraphs.Where(p => Contains(p.Text, q) || Contains(p.Location, q))],
             Loadout: [.. dataset.Loadout.Where(i => Matches(i, q))],
-            Wuxue: [.. dataset.Wuxue.Where(w => Matches(w, q))]);
+            Wuxue: [.. dataset.Wuxue.Where(w => Matches(w, q))],
+            Companions: [.. dataset.Companions.Where(c => Matches(c, q))]);
     }
 
     private static bool Contains(string? haystack, string needle) =>
@@ -79,6 +81,15 @@ public sealed partial class GuideSearch(GuideDataset dataset, ArticleLibrary art
     private static bool Matches(WuxueEntry entry, string q) =>
         Contains(entry.Id, q) || Contains(entry.Trait, q) || Contains(entry.Effect, q)
         || Contains(entry.Bonus, q) || Contains(entry.Source, q);
+
+    // 別名一定要進來：原文叫的是「鬼手」，圖鑑寫的是「朱謙」。數值、年齡與立場沒進來——
+    // 搜「宋」或任何一個數字都會回半份名冊。
+    private static bool Matches(CompanionEntry c, string q) =>
+        Contains(c.Id, q) || Contains(c.Title, q) || c.Aliases.Any(a => Contains(a, q))
+        || Contains(c.Identity, q) || Contains(c.Bio, q)
+        || c.Traits.Any(t => Contains(t.Name, q) || Contains(t.Effect, q))
+        || c.Wuxue.Any(w => Contains(w.Name, q))
+        || Contains(c.Join, q) || Contains(c.Note, q);
 
     private IEnumerable<ArticleHit> Split()
     {

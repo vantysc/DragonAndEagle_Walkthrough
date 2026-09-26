@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- 從 TapTap〈隊友篇〉的長圖裁出隊友頭像。用的是 System.Drawing，只能在 Windows 上跑，
+       所以刻意不放進 DragonAndEagle.slnx：CI 是 ubuntu，建置與測試都碰不到這裡。 -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+</Project>
