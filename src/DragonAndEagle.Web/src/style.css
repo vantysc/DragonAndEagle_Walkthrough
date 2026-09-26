@@ -4,7 +4,7 @@
   顏色只有一組——這份攻略是白天對著遊戲看的東西，暫時不做暗色。
 */
 :root {
-  /* 骨架：六色墨共用的深淺與霧白，這幾支不隨頁面換 */
+  /* 骨架：七色墨共用的深淺與霧白，這幾支不隨頁面換 */
   --ink-deep: #16252f;
   --ink: #2d4859;
   --slate: #6387a6;
@@ -12,7 +12,7 @@
   --mist: #9bb5bf;
   --mist-pale: #dceef2;
 
-  /* 六色墨。每支三個值：實色（線與按鈕）、霧底（卡片與標籤的底）、深字（霧底上的字）。
+  /* 七色墨。每支三個值：實色（線與按鈕）、霧底（卡片與標籤的底）、深字（霧底上的字）。
      霧底上一律配同支的 -ink，別配實色——實色是拿來畫線的，當字都不到 4.5:1。 */
   --celadon: #3f8c93; /* 青碧：攻略與原文 */
   --celadon-bg: #e2f0f0;
@@ -34,6 +34,11 @@
   --indigo: #4a6fa5;
   --indigo-bg: #e6ecf6;
   --indigo-ink: #3a5788;
+  /* 朱殷：隊友列表。值取自參照檔 3b／3d。跟胭脂同一個暖紅的方向，但胭脂只當狀態色
+     （錯過、會離隊），朱殷偏橙也偏淡，拿來鋪整頁的線與紙——兩支不會落在同一個角色上。 */
+  --vermilion: #b5654f;
+  --vermilion-bg: #f8e9e3;
+  --vermilion-ink: #944b38;
 
   /* 一頁一墨的預設值。.page-* 會整組覆寫掉（含 --accent 三支），
      沒有對應 class 的頁（首頁、404）就吃這裡的青碧。 */
@@ -170,6 +175,16 @@ body:has(.page-wuxue) {
   background-attachment: fixed;
 }
 
+/* 隊友列表的紙偏暖：朱殷那團在右上帶頭，底色整片換成 #FAF5F2 那一階（參照檔 3b） */
+body:has(.page-companions) {
+  background:
+    radial-gradient(72% 52% at 100% -6%, rgba(181, 101, 79, 0.24), transparent 62%),
+    radial-gradient(60% 46% at 0% 10%, rgba(74, 111, 165, 0.16), transparent 64%),
+    radial-gradient(58% 44% at 88% 96%, rgba(94, 138, 114, 0.16), transparent 62%),
+    linear-gradient(180deg, #faf5f2, #f2f3f2 56%, #eff3f4);
+  background-attachment: fixed;
+}
+
 body:has(.page-search) {
   background:
     radial-gradient(68% 48% at 100% -4%, rgba(122, 110, 156, 0.24), transparent 62%),
@@ -220,6 +235,16 @@ body:has(.page-search) {
   --nav-ink-active: #2c3e63;
 }
 
+.page-companions {
+  --page-ink: var(--vermilion);
+  --page-ink-bg: var(--vermilion-bg);
+  --page-ink-text: var(--vermilion-ink);
+  --nav-ink: #7a5347;
+  --nav-ink-active: #5c2f24;
+  /* 跟配裝表一樣是暖紙，欄位標籤跟著走暖調 */
+  --label-ink: #7a5347;
+}
+
 .page-search {
   --page-ink: var(--wisteria);
   --page-ink-bg: var(--wisteria-bg);
@@ -236,6 +261,7 @@ body:has(.page-search) {
 .page-guide,
 .page-plan,
 .page-wuxue,
+.page-companions,
 .page-loadout,
 .page-search {
   --accent: var(--page-ink-text);
@@ -334,8 +360,8 @@ code {
 
 /*
   頁首的紙也是一頁一色：底色、底緣那條 1px 邊、還有 2px 墨線的三個 stop 各一組。
-  墨線的第二支刻意不是自己那支——攻略配苔綠、進度配青碧轉藤紫、配裝配金、搜尋配藍墨，
-  兩支墨化在一起才像暈開的，單色會像色塊。數值照參照檔 2b–2e 抄。
+  墨線的第二支刻意不是自己那支——攻略配苔綠、進度配青碧轉藤紫、武學配青碧、隊友與配裝
+  配金、搜尋配藍墨，兩支墨化在一起才像暈開的，單色會像色塊。數值照參照檔 2b–2e、3a–3b 抄。
 */
 .site-head.page-guide {
   background: linear-gradient(180deg, rgba(240, 248, 248, 0.94), rgba(232, 243, 243, 0.88));
@@ -361,6 +387,15 @@ code {
 
   &::after {
     background: linear-gradient(90deg, #4a6fa5, rgba(63, 140, 147, 0.5) 42%, rgba(63, 140, 147, 0));
+  }
+}
+
+.site-head.page-companions {
+  background: linear-gradient(180deg, rgba(252, 245, 242, 0.94), rgba(247, 237, 232, 0.88));
+  border-bottom-color: rgba(181, 101, 79, 0.28);
+
+  &::after {
+    background: linear-gradient(90deg, #b5654f, rgba(201, 150, 86, 0.5) 42%, rgba(201, 150, 86, 0));
   }
 }
 
@@ -399,10 +434,10 @@ code {
     display: none;
   }
 
-  /* 深墨上的頁首比淺色的高一階，站名也大一號 */
+  /* 深墨上的頁首比淺色的高一階，站名也大一號。左右照 .brand 自己的——平板上要收窄 */
   .brand {
     @media (min-width: 640px) {
-      padding: 20px 40px;
+      padding-block: 20px;
     }
   }
 
@@ -449,12 +484,13 @@ code {
 .brand {
   display: flex;
   align-items: baseline;
-  gap: 8px 28px;
+  /* 六個連結：字級 14px、間距 24px 才放得下（參照檔 3d L376） */
+  gap: 8px 24px;
   max-width: 1100px;
   margin: 0 auto;
   /* 左右留 40px 跟 main.page-* 的內距對齊（見下面的 main） */
   padding: 16px 40px;
-  font-size: 14.5px;
+  font-size: 14px;
 
   a {
     text-decoration: none;
@@ -464,6 +500,8 @@ code {
     padding-bottom: 5px;
     border-bottom: 2px solid transparent;
     letter-spacing: 0.06em;
+    /* 排不下時寧可擠掉站名的留白，也不要把「配裝表」折成兩行 */
+    white-space: nowrap;
     color: var(--nav-ink);
   }
 
@@ -471,6 +509,15 @@ code {
   a:not(.brand-name).router-link-active {
     border-bottom-color: var(--page-ink);
     color: var(--nav-ink-active);
+  }
+
+  /*
+    平板：站名＋六個連結在 640px 量起來約 660px，照桌機的間距排不下。
+    間距收到 14px、左右收到 24px，再把副標拿掉（見 .brand-sub）才塞得進去。
+  */
+  @media (max-width: 1023px) {
+    gap: 8px 14px;
+    padding: 16px 24px;
   }
 
   @media (max-width: 639px) {
@@ -504,9 +551,14 @@ code {
   font-size: 11.5px;
   letter-spacing: 0.2em;
   color: var(--muted);
+
+  /* 窄平板上六個連結已經把頁首排滿，註記先讓位；手機上連結收進抽屜，它就回來 */
+  @media (min-width: 640px) and (max-width: 767px) {
+    display: none;
+  }
 }
 
-/* 手機上四個名稱排不下，收進抽屜 */
+/* 手機上六個名稱排不下，收進抽屜——搜尋在手機上只剩這條路，底部導覽那格讓給隊友了 */
 .nav-links {
   display: contents;
 
@@ -619,6 +671,11 @@ main {
     max-width: 1140px;
   }
 
+  /* 四欄裡只有「隊友詳情」會長，前三欄縮到內容寬，1000px 給詳情一行四十來字剛好 */
+  main.page-companions {
+    max-width: 1000px;
+  }
+
   main.page-loadout {
     max-width: 1000px;
   }
@@ -681,7 +738,7 @@ main:has(.hero) {
   /*
     每一格用自己那一頁的墨色，但用的是該支墨的深字（-ink）而不是實色或霧色：
     11px 的小字配 --mist 系只有 2.3–2.8:1，達不到 4.5。選中與否靠字重和底下那顆
-    墨點區分，不是靠把沒選中的調淡——調淡就等於讓四格永遠讀不清楚。
+    墨點區分，不是靠把沒選中的調淡——調淡就等於讓其他五格永遠讀不清楚。
   */
   a {
     position: relative;
@@ -709,12 +766,12 @@ main:has(.hero) {
     --tab-ink: var(--indigo-ink);
   }
 
-  a.tab-loadout {
-    --tab-ink: var(--ochre-ink);
+  a.tab-companions {
+    --tab-ink: var(--vermilion-ink);
   }
 
-  a.tab-search {
-    --tab-ink: var(--wisteria-ink);
+  a.tab-loadout {
+    --tab-ink: var(--ochre-ink);
   }
 
   a.router-link-active {
@@ -973,7 +1030,7 @@ main:has(.hero) {
   }
 }
 
-/* 「四個入口」：標題後面拖一條由青碧化到藤紫的 2px 墨線，把四張卡框成一區 */
+/* 「六個入口」：標題後面拖一條由青碧化到藤紫的 2px 墨線，把六張卡框成一區 */
 .home-heading {
   display: flex;
   align-items: baseline;
@@ -1043,8 +1100,8 @@ main:has(.hero) {
     transform 0.2s,
     box-shadow 0.2s;
 
-  /* hover 的邊色由各卡自己的墨決定（見下面四條）——首頁沒有 .page-*，
-     這裡若寫 var(--accent) 四張卡 hover 會一起變青碧，等於白分色 */
+  /* hover 的邊色由各卡自己的墨決定（見下面六條）——首頁沒有 .page-*，
+     這裡若寫 var(--accent) 六張卡 hover 會一起變青碧，等於白分色 */
   &:hover {
     transform: translateY(-2px);
     background: linear-gradient(180deg, rgba(255, 255, 255, 0.94), rgba(255, 255, 255, 0.76));
@@ -1107,7 +1164,7 @@ main:has(.hero) {
 }
 
 /*
- * 五張入口卡各給自己的墨：底、邊、序號、標題、說明字五樣一起換——
+ * 六張入口卡各給自己的墨：底、邊、序號、標題、說明字五樣一起換——
  * 只換邊框顏色的話，卡片主體還是同一張半透明白卡，分色看不出來。
  */
 .home-card.card-celadon {
@@ -1131,7 +1188,7 @@ main:has(.hero) {
   }
 }
 
-/* 進度追蹤是主要去處，底色再實一階、陰影再重一階，讓它在四張裡站出來 */
+/* 進度追蹤是主要去處，底色再實一階、陰影再重一階，讓它在六張裡站出來 */
 .home-card.card-slate {
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.9), rgba(228, 238, 246, 0.62));
   border-color: rgba(99, 135, 166, 0.4);
@@ -1172,6 +1229,27 @@ main:has(.hero) {
 
   &:hover {
     border-color: var(--indigo);
+  }
+}
+
+.home-card.card-vermilion {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.9), rgba(248, 233, 227, 0.62));
+  border-color: rgba(181, 101, 79, 0.32);
+
+  .home-no {
+    color: #944b38;
+  }
+
+  .home-title {
+    color: #5c2f24;
+  }
+
+  .home-hint {
+    color: #7a5347;
+  }
+
+  &:hover {
+    border-color: var(--vermilion);
   }
 }
 
@@ -1258,10 +1336,12 @@ main:has(.hero) {
     font-family: var(--heading);
     font-size: 26px;
     line-height: 1.46;
+    /* 「22 / 22 篇」折成兩行就讀不出是一個數字了 */
+    white-space: nowrap;
     color: var(--text-h);
   }
 
-  /* 四格各給一支墨，順序跟入口卡對齊（青碧／赭石／藤紫／靛青） */
+  /* 五格各給一支墨（青碧／赭石／藤紫／靛青／朱殷），武學與隊友兩格跟各自的入口卡同色 */
   > div:nth-child(1) dt {
     color: #2e6b71;
   }
@@ -1294,8 +1374,32 @@ main:has(.hero) {
     color: #2c3e63;
   }
 
+  > div:nth-child(5) dt {
+    color: #944b38;
+  }
+
+  > div:nth-child(5) dd {
+    color: #5c2f24;
+  }
+
+  /*
+    平板上五格擠一排：640px 時一格只剩 74px，26px 的「22 / 22 篇」要 110px。
+    字級降到 20px、格間收到 16px，一格放大到 86px，最長那格 83px 剛好塞得下。
+  */
+  @media (min-width: 640px) and (max-width: 1023px) {
+    padding: 22px 20px;
+
+    > div + div {
+      padding-left: 16px;
+    }
+
+    dd {
+      font-size: 20px;
+    }
+  }
+
   @media (max-width: 639px) {
-    /* 單欄時分隔線改成水平的，不然三條垂直線會孤零零掛在左邊 */
+    /* 單欄時分隔線改成水平的，不然四條垂直線會孤零零掛在左邊 */
     > div + div {
       padding-left: 0;
       padding-top: 16px;
@@ -2695,18 +2799,19 @@ main.page-wuxue {
   }
 }
 
+/* 武學與隊友兩頁共用，框線跟著頁面墨走：武學是靛青，隊友是朱殷 */
 .name-search {
   display: inline-flex;
   align-items: center;
   gap: 7px;
   margin-left: auto;
   padding: 5px 13px;
-  border: 1px solid rgba(74, 111, 165, 0.3);
+  border: 1px solid color-mix(in srgb, var(--page-ink) 30%, transparent);
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.72);
 
   &:focus-within {
-    border-color: var(--indigo);
+    border-color: var(--page-ink);
   }
 
   input {
@@ -2832,11 +2937,11 @@ main.page-wuxue {
   cursor: pointer;
 
   &:hover .sort-mark {
-    color: var(--indigo);
+    color: var(--page-ink);
   }
 
   &:focus-visible {
-    outline: 2px solid var(--indigo);
+    outline: 2px solid var(--page-ink);
     outline-offset: 3px;
     border-radius: 3px;
   }
@@ -3100,6 +3205,372 @@ main.page-wuxue {
   .ink-table .col-stars,
   .ink-table .col-power {
     width: 58px;
+  }
+}
+
+/* ── 隊友列表 ───────────────────────────────────────── */
+
+/*
+  參照檔 3b 的朱殷紙。整頁的字跟配裝表一樣往暖裡挪一階：標題 #5C2F24、正文 #6B5148。
+  --muted 也一起換——提示與數值那幾行小字是冷灰的話，壓在朱殷紙上會顯髒；
+  #7F6358 在隔列白底上約 5:1，hover 的朱殷霧底上也還有 4.7:1。
+*/
+main.page-companions {
+  --text: #6b5148;
+  --text-h: #5c2f24;
+  --muted: #7f6358;
+  /* 同 main.page-loadout：要在這一層重寫 color，變數才會重新解析並往下傳 */
+  color: var(--text);
+
+  /* 篩選那張是操作區，底色比表格再暖一階，跟底下一長串內容分得開 */
+  .panel-filter {
+    padding: 18px 22px;
+    border-color: rgba(181, 101, 79, 0.28);
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.9), rgba(247, 237, 232, 0.64));
+    box-shadow: 0 12px 30px rgba(92, 47, 36, 0.07);
+
+    .field-label {
+      margin-bottom: 11px;
+    }
+  }
+}
+
+/* 膠囊跟著換朱殷，尺寸照參照檔 3b */
+.page-companions {
+  .chip-row {
+    gap: 8px;
+  }
+
+  .choice-chip {
+    padding: 6px 14px;
+    background: rgba(255, 255, 255, 0.74);
+    border-color: rgba(181, 101, 79, 0.3);
+    font-size: 13.5px;
+    color: var(--vermilion-ink);
+
+    &:has(input:checked) {
+      background: linear-gradient(135deg, #944b38, #b5654f);
+      border-color: #944b38;
+      box-shadow: 0 4px 12px rgba(92, 47, 36, 0.24);
+      color: #fbf4f1;
+    }
+  }
+
+  /* 霧白是冷的，放大鏡在朱殷框裡會像另一頁的東西；換成參照檔排序箭頭那支暖霧 */
+  .name-search-glyph {
+    color: #c0a79e;
+  }
+}
+
+/*
+  表格只在桌機是表格，手機拆成卡片（見最下面）。所以框線、隔列、儲存格內距全寫在
+  min-width 裡，手機那段就不必一條一條洗掉——隔列那條是 (0,2,3)，要蓋過它得寫得比它還長。
+  字級與行高兩邊共用：一列的詳情有五六行，body 的 17px/2 繼承下來會高出一大截。
+*/
+.mate-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 14.5px;
+  line-height: 1.85;
+}
+
+@media (min-width: 640px) {
+  /*
+    clip 不用 hidden：只是要裁圓角。hidden 會讓它變成捲動容器，keepInView 的
+    scrollIntoView 萬一碰上橫向溢出，會把整張表往左捲、頭像那欄就再也捲不回來。
+  */
+  .mate-table-wrap {
+    overflow: clip;
+    border: 1px solid rgba(181, 101, 79, 0.24);
+    border-radius: 16px;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.92), rgba(255, 255, 255, 0.7));
+    box-shadow: 0 12px 30px rgba(92, 47, 36, 0.07);
+  }
+
+  .mate-table {
+    thead th {
+      padding: 13px 14px;
+      background: linear-gradient(180deg, rgba(248, 233, 227, 0.92), rgba(248, 233, 227, 0.6));
+      border-bottom: 2px solid rgba(181, 101, 79, 0.34);
+      font-size: 12.5px;
+      font-weight: 500;
+      line-height: 1.5;
+      letter-spacing: 0.1em;
+      text-align: left;
+      white-space: nowrap;
+      color: var(--vermilion-ink);
+    }
+
+    tbody td {
+      padding: 14px;
+      border-bottom: 1px solid rgba(181, 101, 79, 0.18);
+      vertical-align: top;
+    }
+
+    /* 隔列淡一層白，跟參照檔一樣從第一列開始：緊貼表頭那列要跟朱殷的表頭分得開 */
+    tbody tr:nth-child(odd) td {
+      background: rgba(255, 255, 255, 0.5);
+    }
+
+    /* 一列五六行字，滑過去時整列染一層朱殷霧，眼睛才追得住左邊的頭像是誰 */
+    @media (hover: hover) {
+      tbody tr:hover td {
+        background: rgba(248, 233, 227, 0.45);
+      }
+    }
+
+    tbody tr:last-child td {
+      border-bottom: 0;
+    }
+  }
+
+  /*
+    前三欄縮到內容寬：width:1px 加上 nowrap，欄寬就是最長的那一行（最長是「又名 夜妹子、阿狐」），
+    剩下的寬度全給詳情。一定要寫成 .mate-table .mate-col-*（0,2,0）——上面那兩條是
+    (0,1,2)，裸 class 的內距會被蓋掉。同武學那張的 .ink-table .col-*。
+  */
+  .mate-table .mate-col-portrait,
+  .mate-table .mate-col-route,
+  .mate-table .mate-col-name {
+    width: 1px;
+    white-space: nowrap;
+  }
+
+  /* 頭像是圓的，本身就帶著四角的空白，右邊不用再留滿 14px */
+  .mate-table .mate-col-portrait {
+    padding-left: 16px;
+    padding-right: 6px;
+  }
+
+  .mate-table .mate-col-detail {
+    padding-right: 16px;
+  }
+
+  /* 跨線的人一條線一顆，直排：橫排的話跨三條線的那幾位會把這一欄撐成三倍寬 */
+  .mate-routes,
+  .mate-tags {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+.mate-table .sort-mark {
+  color: #c0a79e;
+}
+
+/* 正在排的那一欄箭頭換成實墨，看得出這張表現在照哪一欄排 */
+.mate-table [aria-sort='ascending'] .sort-mark,
+.mate-table [aria-sort='descending'] .sort-mark {
+  color: var(--vermilion);
+}
+
+/*
+  56px 的圓（手機 52px），框線朱殷。檔案本身是 168px，三倍螢幕上也不糊。
+  border-box：框線算在 56px 裡，跟 <img> 上寫的 width／height 一致，手機那格 52px 的欄也不會被撐破。
+  底色是載入前的圖位——loading="lazy"，捲得快的時候會先看到它。
+*/
+.mate-portrait {
+  display: block;
+  box-sizing: border-box;
+  width: 56px;
+  height: 56px;
+  border: 1px solid rgba(181, 101, 79, 0.3);
+  border-radius: 50%;
+  background: var(--vermilion-bg);
+  object-fit: cover;
+}
+
+.mate-routes,
+.mate-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* 表格裡的標籤小一階（參照檔 3b）：一格裡可能疊三四顆，原尺寸會把那一列撐高 */
+.mate-routes .tag {
+  padding: 2px 10px;
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+
+.mate-tags {
+  margin-top: 6px;
+
+  .tag {
+    padding: 2px 9px;
+    font-size: 11.5px;
+    line-height: 1.6;
+  }
+}
+
+.mate-title {
+  font-size: 12px;
+  line-height: 1.5;
+  letter-spacing: 0.08em;
+  color: var(--vermilion-ink);
+}
+
+.mate-name {
+  font-family: var(--heading);
+  font-size: 17px;
+  line-height: 1.5;
+  letter-spacing: 0.04em;
+  color: var(--text-h);
+}
+
+.mate-aliases {
+  margin-top: 1px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+/*
+  詳情欄一段接一段。同一組之間只留 2px——每行開頭都有【】，靠標籤就分得出段落；
+  攻略推薦那一塊、數值與身份那兩組小字，前面多留一點，看得出是另一件事。
+*/
+.mate-col-detail > * + * {
+  margin-top: 2px;
+}
+
+.mate-label {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--vermilion-ink);
+}
+
+/* 原表的尾註多半是「會離隊」「跟誰二選一」這類錯過就回不來的事，所以用胭脂 */
+.mate-note {
+  font-size: 13.5px;
+  line-height: 1.8;
+  color: var(--rouge-ink);
+}
+
+/* .kit-from 原本的 #8C7A68 在白底上只有 3.7:1，這一頁的小字統一走 --muted */
+.mate-col-detail .kit-from {
+  line-height: 1.75;
+  color: var(--muted);
+}
+
+/* 攻略推薦：苔綠左線，跟名字底下那顆標籤同一支墨。引文是站上攻略的原句，一字不改 */
+.mate-recommend {
+  margin: 0;
+  padding: 7px 13px 8px;
+  border-left: 3px solid var(--moss);
+  border-radius: 0 10px 10px 0;
+  background: linear-gradient(90deg, rgba(228, 240, 232, 0.9), rgba(228, 240, 232, 0.35));
+
+  .mate-label {
+    color: var(--moss-ink);
+  }
+
+  .kit-from {
+    margin-top: 1px;
+  }
+}
+
+.mate-quote {
+  color: var(--moss-ink);
+}
+
+.mate-col-detail > .mate-recommend,
+.mate-recommend + * {
+  margin-top: 8px;
+}
+
+/* 「無戰鬥特性」與括號裡的旁註：原表寫在旁邊的話，退一階 */
+.mate-aside {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* 數值與身份只拿來看，縮成小字排在最後 */
+.mate-stats,
+.mate-profile {
+  font-size: 13px;
+  line-height: 1.75;
+  color: var(--muted);
+}
+
+.mate-col-detail > :not(.mate-stats) + .mate-stats,
+.mate-col-detail > :not(.mate-profile) + .mate-profile {
+  margin-top: 8px;
+}
+
+@media (max-width: 639px) {
+  /*
+    窄螢幕改成卡片列（參照檔 3c）。同一份 DOM：表頭收掉、一列拆成一張卡，
+    頭像在左、名字與路線在右，詳情全文接在下面，不截斷。
+    表頭一收，排序也跟著收——手機上靠上面兩排篩選與姓名框就夠了。
+  */
+  .mate-table {
+    display: block;
+  }
+
+  .mate-table thead {
+    display: none;
+  }
+
+  .mate-table tbody {
+    display: grid;
+    gap: 10px;
+  }
+
+  .mate-table tr {
+    display: grid;
+    grid-template-columns: 52px minmax(0, 1fr);
+    grid-template-areas:
+      'portrait name'
+      'portrait route'
+      'detail detail';
+    align-items: start;
+    column-gap: 13px;
+    padding: 14px 15px;
+    border: 1px solid rgba(181, 101, 79, 0.24);
+    border-radius: 14px;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.92), rgba(255, 255, 255, 0.72));
+  }
+
+  /* 瀏覽器預設給 td 1px 內距，拆成卡片之後會變成每一塊都歪一點 */
+  .mate-table td {
+    display: block;
+    min-width: 0;
+    padding: 0;
+  }
+
+  .mate-table .mate-col-portrait {
+    grid-area: portrait;
+  }
+
+  .mate-table .mate-col-name {
+    grid-area: name;
+  }
+
+  .mate-table .mate-col-route {
+    grid-area: route;
+    margin-top: 6px;
+  }
+
+  .mate-table .mate-col-detail {
+    grid-area: detail;
+    margin-top: 12px;
+    font-size: 13.5px;
+  }
+
+  .mate-portrait {
+    width: 52px;
+    height: 52px;
+  }
+
+  .mate-name {
+    font-size: 16.5px;
+  }
+
+  .mate-routes .tag {
+    padding: 2px 9px;
+    font-size: 11.5px;
   }
 }
 

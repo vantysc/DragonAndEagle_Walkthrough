@@ -24,6 +24,8 @@ const pageInk = computed(() => {
       return 'page-plan'
     case 'wuxue':
       return 'page-wuxue'
+    case 'companions':
+      return 'page-companions'
     case 'loadout':
       return 'page-loadout'
     case 'search':
@@ -46,11 +48,12 @@ watch(() => route.fullPath, () => (drawerOpen.value = false))
         蒼龍與白鳥<span class="brand-sub">極限收集</span>
       </RouterLink>
 
-      <!-- 名稱與順序跟首頁那五張卡一致，同一個東西不要有兩種叫法 -->
+      <!-- 名稱與順序跟首頁那六張卡一致，同一個東西不要有兩種叫法 -->
       <span class="nav-links">
         <RouterLink :to="{ name: 'articles' }">遊戲攻略</RouterLink>
         <RouterLink :to="{ name: 'plan' }">進度追蹤</RouterLink>
         <RouterLink :to="{ name: 'wuxue' }">武學列表</RouterLink>
+        <RouterLink :to="{ name: 'companions' }">隊友列表</RouterLink>
         <RouterLink :to="{ name: 'loadout' }">配裝表</RouterLink>
         <RouterLink :to="{ name: 'search' }">網站搜尋</RouterLink>
       </span>
@@ -76,6 +79,7 @@ watch(() => route.fullPath, () => (drawerOpen.value = false))
       <RouterLink :to="{ name: 'articles' }">遊戲攻略</RouterLink>
       <RouterLink :to="{ name: 'plan' }">進度追蹤</RouterLink>
       <RouterLink :to="{ name: 'wuxue' }">武學列表</RouterLink>
+      <RouterLink :to="{ name: 'companions' }">隊友列表</RouterLink>
       <RouterLink :to="{ name: 'loadout' }">配裝表</RouterLink>
       <RouterLink :to="{ name: 'search' }">網站搜尋</RouterLink>
     </nav>
@@ -91,7 +95,8 @@ watch(() => route.fullPath, () => (drawerOpen.value = false))
 
   <!--
     手機上一隻手構得到的地方：六格常用去處。
-    參照檔說六格是底部導覽的上限，這剛好踩線——再多一項就得改成「更多」。
+    參照檔說六格是底部導覽的上限，這剛好踩線——隊友進來時是搜尋讓位，收進頁首的漢堡
+    選單；再多一項就得改成「更多」。
   -->
   <nav class="tab-bar" :class="pageInk" aria-label="主要導覽">
     <!-- 「/」是所有網址的前綴，不特別處理的話這一格會永遠亮著 -->
@@ -123,18 +128,18 @@ watch(() => route.fullPath, () => (drawerOpen.value = false))
       </svg>
       武學
     </RouterLink>
+    <RouterLink class="tab-companions" :to="{ name: 'companions' }">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="12" cy="8" r="3.5" />
+        <path d="M5 20c0-3.9 3.1-6.5 7-6.5s7 2.6 7 6.5" />
+      </svg>
+      隊友
+    </RouterLink>
     <RouterLink class="tab-loadout" :to="{ name: 'loadout' }">
       <svg viewBox="0 0 24 24" aria-hidden="true">
         <path d="M12 4l7 3v5c0 4-3 6.5-7 8-4-1.5-7-4-7-8V7z" />
       </svg>
       配裝
-    </RouterLink>
-    <RouterLink class="tab-search" :to="{ name: 'search' }">
-      <svg viewBox="0 0 24 24" aria-hidden="true">
-        <circle cx="11" cy="11" r="6" />
-        <path d="m16 16 4 4" />
-      </svg>
-      搜尋
     </RouterLink>
   </nav>
 </template>

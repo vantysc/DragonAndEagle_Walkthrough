@@ -33,6 +33,39 @@ const results: SearchResponse = {
       recommended: false,
     },
   ],
+  companions: [
+    {
+      entry: {
+        id: '朱謙',
+        title: '江南鬼手',
+        aliases: ['鬼手'],
+        page: 10,
+        row: 1,
+        routes: ['破廟線', '羽衣線'],
+        outsideCodex: false,
+        age: '42',
+        stance: '中立',
+        identity: '江南神偷、嘉興七俠之一',
+        bio: null,
+        stats: { 等級: 20 },
+        statsNote: null,
+        traits: [],
+        traitsNote: '無戰鬥特性',
+        wuxue: [],
+        wuxueNote: null,
+        join: '到江夏渡口，幫江南鬼手趕雞選「圖利」。',
+        note: null,
+        recruitable: true,
+        leaves: false,
+        filler: false,
+        recommend: null,
+        joins: [],
+        portrait: 'img/companions/10-1.jpg',
+      },
+      joins: [],
+      recommend: null,
+    },
+  ],
   loadout: [
     {
       item: {
@@ -87,11 +120,29 @@ describe('搜尋頁', () => {
     expect(wrapper.find('.search-input').element).toHaveProperty('value', '鬼手')
   })
 
-  it('武學與配裝各自成一區，都排在原文上面', async () => {
+  it('武學、隊友與配裝各自成一區，都排在原文上面', async () => {
     const { wrapper } = await render()
 
     const headings = wrapper.findAll('h2').map((h) => h.text())
-    expect(headings).toEqual(['武學（1）', '配裝（1）', '原文（3）'])
+    expect(headings).toEqual(['武學（1）', '隊友（1）', '配裝（1）', '原文（3）'])
+  })
+
+  it('連去隊友列表時把關鍵字帶過去', async () => {
+    const { wrapper } = await render()
+
+    const link = wrapper.findAll('a').find((a) => a.text() === '朱謙')
+    expect(link?.attributes('href')).toBe(`/companions?q=${encodeURIComponent('鬼手')}`)
+  })
+
+  it('隊友那張卡講得出他是誰、在哪條線、怎麼招', async () => {
+    const { wrapper } = await render()
+
+    // 查的是「鬼手」、命中的是朱謙：稱號要擺出來，不然看不出為什麼是他
+    // 武學那張卡的「跟鬼手朱謙學」也有這兩個字，所以認名字那個連結，不認整張卡的字
+    const card = wrapper.findAll('.hit-kit').find((li) => li.get('.kit-name').text() === '朱謙')
+    expect(card?.findAll('.tag-route').map((tag) => tag.text())).toEqual(['破廟線', '羽衣線'])
+    expect(card?.get('.kit-trait').text()).toBe('江南鬼手・江南神偷、嘉興七俠之一')
+    expect(card?.get('.kit-advice').text()).toBe('到江夏渡口，幫江南鬼手趕雞選「圖利」。')
   })
 
   it('連去配裝表時把關鍵字帶過去', async () => {
@@ -169,13 +220,13 @@ describe('搜尋頁', () => {
   it('沒打字時說清楚搜的範圍，不發請求', async () => {
     const { wrapper } = await render('')
 
-    expect(wrapper.find('.status').text()).toContain('原文、武學與配裝會一起搜')
+    expect(wrapper.find('.status').text()).toContain('原文、武學、隊友與配裝會一起搜')
   })
 
   it('零命中時說得出搜的是什麼', async () => {
     fetchMock.mockImplementation(async () => ({
       ok: true,
-      json: async () => ({ query: '沒這東西', articles: [], wuxue: [], loadout: [] }),
+      json: async () => ({ query: '沒這東西', articles: [], wuxue: [], companions: [], loadout: [] }),
     }))
 
     const { wrapper } = await render('?q=沒這東西')
