@@ -272,6 +272,13 @@
     "order": 7050,
     "missable": true,
     "warning": "破廟線結局會讓這兩位離隊——他們不幫師兄。想留人就別在這時候觸發天下第一武道會（a14-25）。",
+    "choices": [
+      {
+        "text": "邀請二位入隊",
+        "recommended": true,
+        "unlocks": ["南無量劍神入隊", "北白地劍神入隊"]
+      }
+    ],
     "images": ["img/14/025.jpg", "img/14/026.jpg"]
   },
   {
