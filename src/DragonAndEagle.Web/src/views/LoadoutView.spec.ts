@@ -1,5 +1,5 @@
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import type { LoadoutEntry, LoadoutItem, Vocabulary } from '@/api/plan'
 import { routes } from '@/router'
@@ -48,6 +48,17 @@ function routeChip(wrapper: VueWrapper, route: string) {
   if (!chip) throw new Error(`畫面上沒有「${route}」這顆路線膠囊`)
 
   return chip.get('input')
+}
+
+/** jsdom 沒有 scrollIntoView。裝一個記得住「捲到了誰」的，這一則測完就拆掉。 */
+function watchScrolls() {
+  const scroll = vi.fn()
+  Element.prototype.scrollIntoView = scroll
+  onTestFinished(() => {
+    Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
+  })
+
+  return scroll
 }
 
 async function render(query = '') {
@@ -159,6 +170,24 @@ describe('配裝表', () => {
 
     expect(listed(wrapper)).toEqual(['大夏劍'])
     expect(endgameToggle(wrapper).element).toHaveProperty('checked', false)
+  })
+
+  it('搜尋結果點的是哪一件就捲到哪一件，不是捲到第一個命中處', async () => {
+    // 需求裡的例子：查「大黃狗」點銅鈴鐺。狂風絕塵功的說明也寫著大黃狗，而且武功排在裝備前面
+    respondWith([
+      entry({ id: '狂風絕塵功', advice: '現在只有大黃狗學得會。' }),
+      entry({ id: '銅鈴鐺', category: '裝備', advice: '大黃狗的專屬裝備。' }),
+    ])
+    const scroll = watchScrolls()
+
+    const wrapper = await render(`?q=${encodeURIComponent('大黃狗')}#${encodeURIComponent('銅鈴鐺')}`)
+
+    expect(wrapper.get('mark.hit').element.closest('.kit')?.id).toBe('狂風絕塵功')
+
+    const named = wrapper.findAll('.kit.is-target')
+    expect(named.map((kit) => kit.get('.kit-name').text())).toEqual(['銅鈴鐺'])
+    expect(scroll).toHaveBeenCalledTimes(1)
+    expect(scroll.mock.contexts[0]).toBe(named[0]!.element)
   })
 
   it('讀不到就說讀不到，不要留白畫面', async () => {

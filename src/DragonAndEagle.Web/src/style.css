@@ -819,8 +819,7 @@ main:has(.hero) {
 
 .lede {
   margin-top: 10px;
-  max-width: 62ch;
-  font-size: 15.5px;
+  font-size: 15px;
   line-height: 1.95;
 }
 
@@ -3326,28 +3325,26 @@ main.page-companions {
   }
 
   /*
-    前三欄縮到內容寬：width:1px 加上 nowrap，欄寬就是最長的那一行（最長是「又名 夜妹子、阿狐」），
+    前兩欄縮到內容寬：width:1px 加上 nowrap，欄寬就是最長的那一行（最長是「又名 夜妹子、阿狐」），
     剩下的寬度全給詳情。一定要寫成 .mate-table .mate-col-*（0,2,0）——上面那兩條是
     (0,1,2)，裸 class 的內距會被蓋掉。同武學那張的 .ink-table .col-*。
   */
   .mate-table .mate-col-portrait,
-  .mate-table .mate-col-route,
   .mate-table .mate-col-name {
     width: 1px;
     white-space: nowrap;
   }
 
-  /* 頭像是圓的，本身就帶著四角的空白，右邊不用再留滿 14px */
+  /* 表的左右兩緣比欄與欄之間多留 2px */
   .mate-table .mate-col-portrait {
     padding-left: 16px;
-    padding-right: 6px;
   }
 
   .mate-table .mate-col-detail {
     padding-right: 16px;
   }
 
-  /* 跨線的人一條線一顆，直排：橫排的話跨三條線的那幾位會把這一欄撐成三倍寬 */
+  /* 跨線的人一條線一顆，直排：橫排的話跨三條線的那幾位會把姓名這一欄撐成三倍寬 */
   .mate-routes,
   .mate-tags {
     flex-direction: column;
@@ -3366,26 +3363,28 @@ main.page-companions {
 }
 
 /*
-  56px 的圓（手機 52px），框線朱殷。檔案本身是 168px，三倍螢幕上也不糊。
-  border-box：框線算在 56px 裡，跟 <img> 上寫的 width／height 一致，手機那格 52px 的欄也不會被撐破。
+  整張人物卡的直幅。桌機就照檔案本身的 122×250 擺，不縮不裁（手機縮成一半，見最下面）。
+  朱殷框線用 box-shadow 畫在圖外面：寫成 border 的話，border-box 會吃掉圖的 2px、整張圖
+  得重新取樣而糊掉一點，content-box 則會把格子撐成 124×252。
   底色是載入前的圖位——loading="lazy"，捲得快的時候會先看到它。
 */
 .mate-portrait {
   display: block;
-  box-sizing: border-box;
-  width: 56px;
-  height: 56px;
-  border: 1px solid rgba(181, 101, 79, 0.3);
-  border-radius: 50%;
+  width: 122px;
+  height: 250px;
+  border-radius: 12px;
+  box-shadow: 0 0 0 1px rgba(181, 101, 79, 0.3);
   background: var(--vermilion-bg);
   object-fit: cover;
 }
 
+/* 路線與標籤接在名字底下，同一個 6px 的間距一路疊下去 */
 .mate-routes,
 .mate-tags {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+  margin-top: 6px;
 }
 
 /* 表格裡的標籤小一階（參照檔 3b）：一格裡可能疊三四顆，原尺寸會把那一列撐高 */
@@ -3395,14 +3394,10 @@ main.page-companions {
   line-height: 1.6;
 }
 
-.mate-tags {
-  margin-top: 6px;
-
-  .tag {
-    padding: 2px 9px;
-    font-size: 11.5px;
-    line-height: 1.6;
-  }
+.mate-tags .tag {
+  padding: 2px 9px;
+  font-size: 11.5px;
+  line-height: 1.6;
 }
 
 .mate-title {
@@ -3520,10 +3515,9 @@ main.page-companions {
 
   .mate-table tr {
     display: grid;
-    grid-template-columns: 52px minmax(0, 1fr);
+    grid-template-columns: 61px minmax(0, 1fr);
     grid-template-areas:
       'portrait name'
-      'portrait route'
       'detail detail';
     align-items: start;
     column-gap: 13px;
@@ -3548,20 +3542,19 @@ main.page-companions {
     grid-area: name;
   }
 
-  .mate-table .mate-col-route {
-    grid-area: route;
-    margin-top: 6px;
-  }
-
   .mate-table .mate-col-detail {
     grid-area: detail;
     margin-top: 12px;
     font-size: 13.5px;
   }
 
+  /*
+    桌機那張的一半，比例不變。原尺寸的 250px 在手機上會比右邊那疊名字與標籤高出一倍多，
+    詳情得等頭像結束才開始，中間空一大片。
+  */
   .mate-portrait {
-    width: 52px;
-    height: 52px;
+    width: 61px;
+    height: 125px;
   }
 
   .mate-name {
@@ -3608,7 +3601,7 @@ main.page-search .page-head {
 
   .lede {
     margin: 0 auto 26px;
-    max-width: 56ch;
+    max-width: 80ch;
     font-size: 15px;
     line-height: 1.9;
   }
@@ -3764,4 +3757,58 @@ mark.hit {
   background: linear-gradient(180deg, rgba(201, 150, 86, 0.3), rgba(201, 150, 86, 0.46));
   color: #5c3c22;
   font-weight: 500;
+}
+
+/*
+  從搜尋結果點進武學、隊友、配裝時，網址帶著 #名字，指名的那一筆捲到頁首底下，再刷一層
+  同樣的赭石：同一頁常有好幾處都標著命中的字，要看得出點的是哪一筆。
+  這幾條要排在各頁的隔列與 hover 後面——特異性一樣是 (0,2,3)，靠原始碼順序決勝負。
+*/
+.ink-table tbody tr,
+.mate-table tbody tr,
+.kit {
+  scroll-margin-top: var(--head-h);
+}
+
+.ink-table tbody tr.is-target td {
+  background: rgba(201, 150, 86, 0.14);
+}
+
+.ink-table tbody tr.is-target td:first-child {
+  box-shadow: inset 3px 0 0 rgba(201, 150, 86, 0.85);
+}
+
+.kit.is-target {
+  border-color: rgba(201, 150, 86, 0.75);
+  background:
+    linear-gradient(rgba(201, 150, 86, 0.1), rgba(201, 150, 86, 0.1)),
+    linear-gradient(135deg, rgba(250, 245, 238, 0.9), rgba(255, 255, 255, 0.6));
+  box-shadow: 0 0 0 3px rgba(201, 150, 86, 0.16);
+}
+
+@media (min-width: 640px) {
+  .mate-table tbody tr.is-target td {
+    background: rgba(201, 150, 86, 0.14);
+  }
+
+  .mate-table tbody tr.is-target td:first-child {
+    box-shadow: inset 3px 0 0 rgba(201, 150, 86, 0.85);
+  }
+}
+
+@media (max-width: 639px) {
+  /* 武學那兩欄在手機上是釘住的，底一定要不透明：這是上面那層赭石疊在 #f1f5fb 上算出來的顏色 */
+  .ink-table tbody tr.is-target td.col-cat,
+  .ink-table tbody tr.is-target td.col-name {
+    background: #ebe8e4;
+  }
+
+  /* 隊友在手機上是一張張卡，格子之間有縫，染格子會染成一塊一塊的——改成整張卡描邊 */
+  .mate-table tbody tr.is-target {
+    border-color: rgba(201, 150, 86, 0.75);
+    background:
+      linear-gradient(rgba(201, 150, 86, 0.1), rgba(201, 150, 86, 0.1)),
+      linear-gradient(180deg, rgba(255, 255, 255, 0.92), rgba(255, 255, 255, 0.72));
+    box-shadow: 0 0 0 3px rgba(201, 150, 86, 0.16);
+  }
 }

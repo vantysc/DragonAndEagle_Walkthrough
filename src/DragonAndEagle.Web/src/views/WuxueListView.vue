@@ -4,7 +4,7 @@ import { RouterLink, useRoute } from 'vue-router'
 import type { Requirement } from '@/api/plan'
 import { fetchWuxue, type WuxueCategory, type WuxueRow } from '@/api/wuxue'
 import MarkedText from '@/components/MarkedText.vue'
-import { keepInView } from '@/lib/keepInView'
+import { findAnchor, keepInView } from '@/lib/keepInView'
 import { useAsync } from '@/lib/useAsync'
 import { useProgressStore } from '@/stores/progress'
 
@@ -30,6 +30,13 @@ const { save } = useProgressStore()
  */
 const url = useRoute()
 const asked = computed(() => String(url.query.q ?? '').trim())
+
+/**
+ * 搜尋結果點的是哪一部（`#摘星手`）。router 給的 hash 已經解碼過了。
+ *
+ * 光捲到第一個命中的字不夠：查「鬼手」時，排在摘星手前面的武學獲取處也可能寫著這兩個字。
+ */
+const anchor = computed(() => url.hash.slice(1))
 
 /** 原表封面總表的順序。篩選按鈕與「依分類排序」都照這個走。 */
 const CATEGORIES: WuxueCategory[] = [
@@ -223,18 +230,20 @@ const page = ref<HTMLElement | null>(null)
 
 let stopScrolling = () => {}
 
-// 表畫出來之後捲到第一個命中處。只看資料與關鍵字，不看篩選——不然使用者每動一次篩選
-// 就被拉回去一次。
+// 表畫出來之後捲到搜尋結果點的那一部；沒指名的話捲到第一個命中處。只看資料、關鍵字與
+// 指名，不看篩選——不然使用者每動一次篩選就被拉回去一次。
 watch(
-  [rows, asked],
+  [rows, asked, anchor],
   () => {
     stopScrolling()
 
     const root = page.value
-    if (!root || !asked.value) return
+    if (!root) return
 
-    const hit = root.querySelector('mark.hit')
-    if (hit) stopScrolling = keepInView(hit, root)
+    const target =
+      (anchor.value && findAnchor(root, anchor.value)) ||
+      (asked.value && root.querySelector('mark.hit'))
+    if (target) stopScrolling = keepInView(target, root)
   },
   { flush: 'post' },
 )
@@ -352,10 +361,15 @@ onUnmounted(() => stopScrolling())
             </thead>
 
             <tbody>
+              <!-- id 讓搜尋結果連得進來（#摘星手），指名的那一列另外標出來 -->
               <tr
                 v-for="row in shown"
+                :id="row.entry.id"
                 :key="row.entry.id"
-                :class="{ 'row-unimplemented': !row.entry.implemented }"
+                :class="{
+                  'row-unimplemented': !row.entry.implemented,
+                  'is-target': row.entry.id === anchor,
+                }"
               >
                 <td class="col-cat">
                   <span class="cat-pill" :class="CATEGORY_INK[row.entry.category]">{{

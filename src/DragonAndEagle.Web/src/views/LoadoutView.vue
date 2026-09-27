@@ -3,7 +3,7 @@ import { computed, onUnmounted, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { fetchLoadout, fetchVocabulary, type LoadoutCategory } from '@/api/plan'
 import MarkedText from '@/components/MarkedText.vue'
-import { keepInView } from '@/lib/keepInView'
+import { findAnchor, keepInView } from '@/lib/keepInView'
 import { useAsync } from '@/lib/useAsync'
 
 const { data: rows, error, pending } = useAsync(fetchLoadout)
@@ -14,6 +14,13 @@ const knownRoutes = computed(() => vocabulary.value?.routes ?? [])
 /** 從搜尋帶過來的關鍵字。這一頁沒有自己的搜尋框，`?q=` 只是用來標出命中並捲過去。 */
 const url = useRoute()
 const asked = computed(() => String(url.query.q ?? '').trim())
+
+/**
+ * 搜尋結果點的是哪一件（`#銅鈴鐺`）。router 給的 hash 已經解碼過了。
+ *
+ * 光捲到第一個命中的字不夠：查「大黃狗」時，排在銅鈴鐺前面的東西說明裡也可能寫著這三個字。
+ */
+const anchor = computed(() => url.hash.slice(1))
 
 /** 空陣列是「不分路線，全部列出來」。可以同時挑幾條——比一週目走得到的還多也無所謂。 */
 const picked = ref<string[]>([])
@@ -60,18 +67,20 @@ const page = ref<HTMLElement | null>(null)
 
 let stopScrolling = () => {}
 
-// 表畫出來之後捲到第一個命中處。只看資料與關鍵字，不看篩選——不然使用者每動一次
-// 篩選就被拉回去一次。
+// 表畫出來之後捲到搜尋結果點的那一件；沒指名的話捲到第一個命中處。只看資料、關鍵字與
+// 指名，不看篩選——不然使用者每動一次篩選就被拉回去一次。
 watch(
-  [rows, asked],
+  [rows, asked, anchor],
   () => {
     stopScrolling()
 
     const root = page.value
-    if (!root || !asked.value) return
+    if (!root) return
 
-    const hit = root.querySelector('mark.hit')
-    if (hit) stopScrolling = keepInView(hit, root)
+    const target =
+      (anchor.value && findAnchor(root, anchor.value)) ||
+      (asked.value && root.querySelector('mark.hit'))
+    if (target) stopScrolling = keepInView(target, root)
   },
   { flush: 'post' },
 )
@@ -135,7 +144,14 @@ onUnmounted(() => stopScrolling())
         </h2>
 
         <ul class="kit-list">
-          <li v-for="entry in group.items" :key="entry.item.id" class="kit">
+          <!-- id 讓搜尋結果連得進來（#銅鈴鐺），指名的那一件另外標出來 -->
+          <li
+            v-for="entry in group.items"
+            :id="entry.item.id"
+            :key="entry.item.id"
+            class="kit"
+            :class="{ 'is-target': entry.item.id === anchor }"
+          >
             <p class="kit-head">
               <span class="kit-name"><MarkedText :text="entry.item.id" :query="asked" /></span>
               <span v-if="entry.item.endgame" class="tag tag-good">帶到最後</span>

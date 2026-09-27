@@ -1,6 +1,6 @@
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia } from 'pinia'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import type { CompanionEntry, CompanionJoin, CompanionRow } from '@/api/companions'
 import { routes } from '@/router'
@@ -115,6 +115,17 @@ function tagsOf(wrapper: VueWrapper, name: string) {
   return tr.findAll('.mate-tags .tag').map((t) => t.text())
 }
 
+/** jsdom 沒有 scrollIntoView。裝一個記得住「捲到了誰」的，這一則測完就拆掉。 */
+function watchScrolls() {
+  const scroll = vi.fn()
+  Element.prototype.scrollIntoView = scroll
+  onTestFinished(() => {
+    Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
+  })
+
+  return scroll
+}
+
 async function render(query = '') {
   const router = createRouter({ history: createMemoryHistory(), routes })
   await router.push(`/companions${query}`)
@@ -136,18 +147,14 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals())
 
 describe('隊友列表', () => {
-  it('四欄是圖示、路線、姓名與隊友詳情，只有路線和姓名能排序', async () => {
+  it('三欄是圖示、姓名與隊友詳情，只有姓名能排序', async () => {
     const wrapper = await render()
 
-    expect(wrapper.findAll('thead th').map((h) => h.text())).toEqual([
-      '圖示',
-      '路線⇅',
-      '姓名⇅',
-      '隊友詳情',
-    ])
+    expect(wrapper.findAll('thead th').map((h) => h.text())).toEqual(['圖示', '姓名⇅', '隊友詳情'])
+    expect(wrapper.get('tbody tr').findAll('td')).toHaveLength(3)
   })
 
-  it('一列講得出圖示、路線、稱號、別名與那幾段詳情', async () => {
+  it('一列講得出圖示、稱號、別名、路線與那幾段詳情', async () => {
     const wrapper = await render()
 
     const tr = wrapper.get('tbody tr')
@@ -156,8 +163,14 @@ describe('隊友列表', () => {
     const img = tr.get('img.mate-portrait')
     expect(img.attributes('src')).toBe('/img/companions/10-1.jpg')
     expect(img.attributes('alt')).toBe('朱謙')
+    // 整張人物卡的直幅，跟檔案一樣大
+    expect(img.attributes('width')).toBe('122')
+    expect(img.attributes('height')).toBe('250')
 
-    expect(tr.findAll('.mate-routes .tag-route').map((t) => t.text())).toEqual(['破廟線', '羽衣線'])
+    expect(tr.findAll('.mate-col-name .mate-routes .tag-route').map((t) => t.text())).toEqual([
+      '破廟線',
+      '羽衣線',
+    ])
 
     expect(tr.get('.mate-title').text()).toBe('江南鬼手')
     expect(tr.get('.mate-name').text()).toBe('朱謙')
@@ -172,6 +185,34 @@ describe('隊友列表', () => {
     expect(detail).toContain('【技藝】盜術 94')
     expect(detail).toContain('江南神偷・年齡 20・立場 宋')
     expect(detail).toContain('【小傳】自小與母親相依為命。')
+  })
+
+  it('姓名那一格由上往下讀：名字、路線、標籤', async () => {
+    const recommend = { quote: '很強', eventId: 'a01-10', eventTitle: '破廟', article: 1 }
+
+    respondWith([
+      row(
+        {
+          id: '南無量劍神',
+          title: null,
+          aliases: [],
+          routes: ['破廟線'],
+          leaves: true,
+          recommend: { quote: '很強', event: 'a01-10' },
+        },
+        { recommend },
+      ),
+    ])
+
+    const wrapper = await render()
+
+    const cell = wrapper.get('tbody .mate-col-name')
+    expect(cell.findAll('.mate-name, .tag').map((el) => el.text())).toEqual([
+      '南無量劍神',
+      '破廟線',
+      '攻略推薦',
+      '會離隊',
+    ])
   })
 
   it('路線是單選，跨線的人每條線都篩得到，按鈕上的人數不跟著篩選跑', async () => {
@@ -313,39 +354,6 @@ describe('隊友列表', () => {
     expect(wrapper.vm.$route.fullPath).toBe('/companions')
   })
 
-  it('點路線排序照封面的順序，第三次回到原表順序', async () => {
-    respondWith([
-      row({ id: '甲', routes: ['小江東線'] }),
-      row({ id: '乙', routes: ['破廟線'] }),
-      row({ id: '丙', routes: ['衡山線'] }),
-    ])
-
-    const wrapper = await render()
-    expect(listed(wrapper)).toEqual(['甲', '乙', '丙'])
-
-    await sortHead(wrapper, '路線').trigger('click')
-    expect(listed(wrapper)).toEqual(['乙', '丙', '甲'])
-
-    await sortHead(wrapper, '路線').trigger('click')
-    expect(listed(wrapper)).toEqual(['甲', '丙', '乙'])
-
-    await sortHead(wrapper, '路線').trigger('click')
-    expect(listed(wrapper)).toEqual(['甲', '乙', '丙'])
-  })
-
-  it('跨線的人照排最前面的那條線排', async () => {
-    respondWith([
-      row({ id: '甲', routes: ['衡山線'] }),
-      // 列的順序是小江東在前，但封面上破廟線排第一
-      row({ id: '乙', routes: ['小江東線', '破廟線'] }),
-    ])
-
-    const wrapper = await render()
-
-    await sortHead(wrapper, '路線').trigger('click')
-    expect(listed(wrapper)).toEqual(['乙', '甲'])
-  })
-
   it('點姓名排序，第三次回到原表順序', async () => {
     // 挑筆畫、拼音與碼位排起來都一樣的字：測的是排序本身，不是這台機器的 ICU 用哪一種中文排序
     respondWith([row({ id: '石二' }), row({ id: '趙三' }), row({ id: '丁一' })])
@@ -462,6 +470,32 @@ describe('隊友列表', () => {
     const wrapper = await render(`?q=${encodeURIComponent('鬼手')}`)
 
     expect(wrapper.get('.mate-aliases mark.hit').text()).toBe('鬼手')
+  })
+
+  it('搜尋結果點的是誰就捲到誰，不是捲到第一個命中處', async () => {
+    // 查「鬼手」時，排在朱謙前面的人詳情裡也寫著這兩個字
+    respondWith([hengshan({ join: '在衡山腳下跟鬼手交過手之後。' }), row()])
+    const scroll = watchScrolls()
+
+    const wrapper = await render(`?q=${encodeURIComponent('鬼手')}#${encodeURIComponent('朱謙')}`)
+
+    expect(wrapper.get('mark.hit').element.closest('tr')?.id).toBe('陸煙寺')
+
+    const named = wrapper.findAll('tbody tr.is-target')
+    expect(named.map((tr) => tr.get('.mate-name').text())).toEqual(['朱謙'])
+    expect(scroll).toHaveBeenCalledTimes(1)
+    expect(scroll.mock.contexts[0]).toBe(named[0]!.element)
+  })
+
+  it('沒指名是誰的話，照舊捲到第一個命中處', async () => {
+    respondWith([hengshan({ join: '在衡山腳下跟鬼手交過手之後。' }), row()])
+    const scroll = watchScrolls()
+
+    const wrapper = await render(`?q=${encodeURIComponent('鬼手')}`)
+
+    expect(wrapper.findAll('tbody tr.is-target')).toHaveLength(0)
+    expect(scroll).toHaveBeenCalledTimes(1)
+    expect(scroll.mock.contexts[0]).toBe(wrapper.get('mark.hit').element)
   })
 
   it('筆數由實際資料算出來，不寫死', async () => {

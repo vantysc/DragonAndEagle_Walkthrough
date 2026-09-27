@@ -1,6 +1,6 @@
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia } from 'pinia'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import type { WuxueEntry, WuxueRow } from '@/api/wuxue'
 import { routes } from '@/router'
@@ -61,6 +61,17 @@ const sortHead = (wrapper: VueWrapper, label: string) => {
   if (!head) throw new Error(`表頭沒有「${label}」這一欄`)
 
   return head
+}
+
+/** jsdom 沒有 scrollIntoView。裝一個記得住「捲到了誰」的，這一則測完就拆掉。 */
+function watchScrolls() {
+  const scroll = vi.fn()
+  Element.prototype.scrollIntoView = scroll
+  onTestFinished(() => {
+    Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
+  })
+
+  return scroll
 }
 
 async function render(query = '') {
@@ -287,6 +298,22 @@ describe('武學列表', () => {
     // 搜尋比對的是特性與獲取處，這一頁的搜尋框只認名稱——拿 ?q= 去篩會落地一片空白
     expect(listed(wrapper)).toHaveLength(2)
     expect(wrapper.findAll('mark.hit').map((m) => m.text())).toEqual(['七星劍意'])
+  })
+
+  it('搜尋結果點的是哪一部就捲到哪一部，不是捲到第一個命中處', async () => {
+    // 查「北斗」時，排在前面的那部獲取處也寫著這兩個字
+    respondWith([row({ id: '天羅刀法', category: '刀法', source: '北斗門的藏經閣' }), row()])
+    const scroll = watchScrolls()
+
+    const wrapper = await render(`?q=${encodeURIComponent('北斗')}#${encodeURIComponent('細斟北斗劍法')}`)
+
+    expect(wrapper.get('mark.hit').element.closest('tr')?.id).toBe('天羅刀法')
+
+    // 捲的是整列而不是那個字：手機上表是橫著捲的，對準整列才會連左邊的分類與名稱一起看到
+    const named = wrapper.findAll('tbody tr.is-target')
+    expect(named.map((tr) => tr.get('.wuxue-name').text())).toEqual(['細斟北斗劍法'])
+    expect(scroll).toHaveBeenCalledTimes(1)
+    expect(scroll.mock.contexts[0]).toBe(named[0]!.element)
   })
 
   it('筆數由實際資料算出來，不寫死', async () => {

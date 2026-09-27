@@ -8,7 +8,7 @@ import {
   type CompanionSkill,
 } from '@/api/companions'
 import MarkedText from '@/components/MarkedText.vue'
-import { keepInView } from '@/lib/keepInView'
+import { findAnchor, keepInView } from '@/lib/keepInView'
 import { useAsync } from '@/lib/useAsync'
 import { useProgressStore } from '@/stores/progress'
 
@@ -36,7 +36,14 @@ const url = useRoute()
 const asked = computed(() => String(url.query.q ?? '').trim())
 
 /**
- * 原帖封面的順序。篩選按鈕與「依路線排序」都照這個走。
+ * 搜尋結果點的是哪一位（`#朱謙`）。router 給的 hash 已經解碼過了。
+ *
+ * 光捲到第一個命中的字不夠：查「鬼手」時，排在朱謙前面的人詳情裡也可能寫著這兩個字。
+ */
+const anchor = computed(() => url.hash.slice(1))
+
+/**
+ * 原帖封面的順序，篩選按鈕照這個排。
  *
  * 不拿詞彙表的順序：那份是給存檔設定用的，跟原帖分組的順序不一樣，對照原表時會亂。
  */
@@ -116,7 +123,8 @@ const filtered = computed(() => {
   })
 })
 
-type SortKey = 'route' | 'name'
+/** 路線收進姓名那一格之後，能排的只剩姓名；路線靠上面那排膠囊篩。 */
+type SortKey = 'name'
 
 /** `null` 是原表順序（頁碼＋頁內順序），也就是後端送來的那個順序。 */
 const sortBy = ref<SortKey | null>(null)
@@ -140,24 +148,12 @@ const arrow = (key: SortKey) =>
 const ariaSort = (key: SortKey) =>
   sortBy.value !== key ? 'none' : descending.value ? 'descending' : 'ascending'
 
-/** 跨線的人照排最前面的那條線算。封面上沒有的線（不該出現）排到最後。 */
-function routeRank(row: CompanionRow): number {
-  const at = row.entry.routes.map((known) => ROUTES.indexOf(known)).filter((i) => i >= 0)
-  return at.length ? Math.min(...at) : ROUTES.length
-}
-
 const shown = computed(() => {
-  const key = sortBy.value
-  if (!key) return filtered.value
+  if (!sortBy.value) return filtered.value
 
   const sign = descending.value ? -1 : 1
 
-  // sort 是穩定的，所以同一條線的人維持原表順序
-  return [...filtered.value].sort((a, b) =>
-    key === 'route'
-      ? sign * (routeRank(a) - routeRank(b))
-      : sign * a.entry.id.localeCompare(b.entry.id, 'zh-Hant'),
-  )
+  return [...filtered.value].sort((a, b) => sign * a.entry.id.localeCompare(b.entry.id, 'zh-Hant'))
 })
 
 /** 名字底下那一疊標籤。已招募帶勾，跟同樣是苔綠的攻略推薦分得開。 */
@@ -233,18 +229,20 @@ const page = ref<HTMLElement | null>(null)
 
 let stopScrolling = () => {}
 
-// 表畫出來之後捲到第一個命中處。只看資料與關鍵字，不看篩選——不然使用者每動一次篩選
-// 就被拉回去一次。
+// 表畫出來之後捲到搜尋結果點的那一位；沒指名的話捲到第一個命中處。只看資料、關鍵字與
+// 指名，不看篩選——不然使用者每動一次篩選就被拉回去一次。
 watch(
-  [rows, asked],
+  [rows, asked, anchor],
   () => {
     stopScrolling()
 
     const root = page.value
-    if (!root || !asked.value) return
+    if (!root) return
 
-    const hit = root.querySelector('mark.hit')
-    if (hit) stopScrolling = keepInView(hit, root)
+    const target =
+      (anchor.value && findAnchor(root, anchor.value)) ||
+      (asked.value && root.querySelector('mark.hit'))
+    if (target) stopScrolling = keepInView(target, root)
   },
   { flush: 'post' },
 )
@@ -262,12 +260,7 @@ onUnmounted(() => stopScrolling())
         誰在哪條線、怎麼招、帶什麼特性與武功，一頁看完。已經招到誰，照你在<RouterLink
           :to="{ name: 'plan' }"
           >進度追蹤</RouterLink
-        >勾過的事件算。圖示與資料取自 TapTap @臨崖攻略組<a
-          href="https://www.taptap.cn/moment/704438361229623792"
-          rel="noreferrer"
-          target="_blank"
-          >〈隊友篇〉</a
-        >。
+        >勾過的事件算。
       </p>
     </header>
 
@@ -327,23 +320,18 @@ onUnmounted(() => stopScrolling())
       </p>
     </div>
 
-    <p v-if="pending" class="status">讀取中…</p>
+    <p v-if="pending" class="status lede">讀取中…</p>
 
-    <p v-else-if="error" class="status status-error">讀不到隊友列表：{{ error }}</p>
+    <p v-else-if="error" class="status status-error lede">讀不到隊友列表：{{ error }}</p>
 
     <template v-else>
-      <p v-if="!shown.length" class="status">這個條件下一名都沒有——把上面的條件放寬看看。</p>
+      <p v-if="!shown.length" class="status lede">這個條件下一名都沒有——把上面的條件放寬看看。</p>
 
       <div v-else class="mate-table-wrap">
         <table class="mate-table">
           <thead>
             <tr>
               <th class="mate-col-portrait">圖示</th>
-              <th class="mate-col-route" :aria-sort="ariaSort('route')">
-                <button type="button" class="sort-head" @click="sortOn('route')">
-                  路線<span class="sort-mark">{{ arrow('route') }}</span>
-                </button>
-              </th>
               <th class="mate-col-name" :aria-sort="ariaSort('name')">
                 <button type="button" class="sort-head" @click="sortOn('name')">
                   姓名<span class="sort-mark">{{ arrow('name') }}</span>
@@ -354,25 +342,23 @@ onUnmounted(() => stopScrolling())
           </thead>
 
           <tbody>
-            <tr v-for="row in shown" :key="row.entry.id">
+            <!-- id 讓搜尋結果連得進來（#朱謙），指名的那一列另外標出來 -->
+            <tr
+              v-for="row in shown"
+              :id="row.entry.id"
+              :key="row.entry.id"
+              :class="{ 'is-target': row.entry.id === anchor }"
+            >
               <td class="mate-col-portrait">
-                <!-- 路徑由頁碼與列號算出來，一個人不可能對到別人的圖 -->
+                <!-- 路徑由頁碼與列號算出來，一個人不可能對到別人的圖。寬高照檔案原尺寸寫，圖還沒載進來版面就先佔好位子 -->
                 <img
                   class="mate-portrait"
                   :src="`/${row.entry.portrait}`"
                   :alt="row.entry.id"
-                  width="56"
-                  height="56"
+                  width="122"
+                  height="250"
                   loading="lazy"
                 />
-              </td>
-
-              <td class="mate-col-route">
-                <span class="mate-routes">
-                  <span v-for="known in row.entry.routes" :key="known" class="tag tag-route">{{
-                    known
-                  }}</span>
-                </span>
               </td>
 
               <td class="mate-col-name">
@@ -382,6 +368,11 @@ onUnmounted(() => stopScrolling())
                 <p class="mate-name"><MarkedText :text="row.entry.id" :query="asked" /></p>
                 <p v-if="row.entry.aliases.length" class="mate-aliases">
                   又名 <MarkedText :text="row.entry.aliases.join('、')" :query="asked" />
+                </p>
+                <p class="mate-routes">
+                  <span v-for="known in row.entry.routes" :key="known" class="tag tag-route">{{
+                    known
+                  }}</span>
                 </p>
                 <p v-if="tags(row).length" class="mate-tags">
                   <span v-for="tag in tags(row)" :key="tag.label" class="tag" :class="tag.ink">{{

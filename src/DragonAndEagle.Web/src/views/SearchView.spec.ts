@@ -127,11 +127,15 @@ describe('搜尋頁', () => {
     expect(headings).toEqual(['武學（1）', '隊友（1）', '配裝（1）', '原文（3）'])
   })
 
-  it('連去隊友列表時把關鍵字帶過去', async () => {
+  // 光帶關鍵字的話，落地的那一頁只捲得到第一個命中處——常常是排在前面的別人。
+  // #名字 指名是哪一筆，那一頁才捲得到點的那一筆。
+  it('連去隊友列表時把關鍵字帶過去，並指名是哪一位', async () => {
     const { wrapper } = await render()
 
     const link = wrapper.findAll('a').find((a) => a.text() === '朱謙')
-    expect(link?.attributes('href')).toBe(`/companions?q=${encodeURIComponent('鬼手')}`)
+    expect(link?.attributes('href')).toBe(
+      `/companions?q=${encodeURIComponent('鬼手')}#${encodeURIComponent('朱謙')}`,
+    )
   })
 
   it('隊友那張卡講得出他是誰、在哪條線、怎麼招', async () => {
@@ -145,18 +149,22 @@ describe('搜尋頁', () => {
     expect(card?.get('.kit-advice').text()).toBe('到江夏渡口，幫江南鬼手趕雞選「圖利」。')
   })
 
-  it('連去配裝表時把關鍵字帶過去', async () => {
+  it('連去配裝表時把關鍵字帶過去，並指名是哪一件', async () => {
     const { wrapper } = await render()
 
     const link = wrapper.findAll('a').find((a) => a.text() === '妙手空空')
-    expect(link?.attributes('href')).toBe(`/loadout?q=${encodeURIComponent('鬼手')}`)
+    expect(link?.attributes('href')).toBe(
+      `/loadout?q=${encodeURIComponent('鬼手')}#${encodeURIComponent('妙手空空')}`,
+    )
   })
 
-  it('連去武學列表時把關鍵字帶過去', async () => {
+  it('連去武學列表時把關鍵字帶過去，並指名是哪一部', async () => {
     const { wrapper } = await render()
 
     const link = wrapper.findAll('a').find((a) => a.text() === '摘星手')
-    expect(link?.attributes('href')).toBe(`/wuxue?q=${encodeURIComponent('鬼手')}`)
+    expect(link?.attributes('href')).toBe(
+      `/wuxue?q=${encodeURIComponent('鬼手')}#${encodeURIComponent('摘星手')}`,
+    )
   })
 
   it('武學那張卡講得出星級與去哪學', async () => {

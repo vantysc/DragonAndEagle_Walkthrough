@@ -4,13 +4,14 @@ using System.Drawing.Text;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 
-// 從 TapTap @臨崖攻略組〈隊友篇〉的 15 張長圖裁出隊友頭像，並產生給人眼核對的檢查表。
+// 從 TapTap @臨崖攻略組〈隊友篇〉的 15 張長圖裁出隊友立繪，並產生給人眼核對的檢查表。
 //
 //   dotnet run --project tools/PortraitCrop -- zoom [頁]   名＋詳情欄的原尺寸截圖，謄寫時對照用
-//   dotnet run --project tools/PortraitCrop -- grid [頁]   一頁的圖示格並排、畫上目前的臉框與刻度
+//   dotnet run --project tools/PortraitCrop -- grid [頁]   一頁的圖示格原尺寸並排，畫上偵測到的裁切框
 //   dotnet run --project tools/PortraitCrop -- crop [頁]   裁圖寫進 wwwroot，再從 wwwroot 讀回來產檢查表
 //
-// 原圖第一次用到時下載到 source/，產物都寫在 out/，兩者都不進版控。臉框寫在 manifest.json。
+// 原圖第一次用到時下載到 source/，產物都寫在 out/，兩者都不進版控。欄、列與立繪卡的範圍都從像素偵測，
+// manifest.json 只記原圖在哪、每頁幾名。
 // 檢查表刻意讀 wwwroot 裡的成品與 Data/companions 的資料，而不是記憶體裡剛裁好的那張——
 // 要核對的是實際出貨的檔案有沒有對到那個人，不是這支程式的中間產物。
 
@@ -92,11 +93,7 @@ sealed record Manifest(IReadOnlyList<PageSpec> Pages)
 /// <param name="Etag">圖在 TapTap 圖床上的檔名，不含 <c>.png</c>。</param>
 /// <param name="Count">這一頁有幾名隊友。</param>
 /// <param name="Skip">表頭底下先跳過幾列才是第一名隊友（第 1 頁開頭是一列說明）。</param>
-/// <param name="Faces">
-/// 第幾名隊友 → <c>[dx, dy, size]</c>：臉的中心相對於那一格圖示左上角的位移，與裁切正方形的邊長，
-/// 單位都是原圖像素。沒寫的列用 <see cref="Layout.DefaultFace"/>。
-/// </param>
-sealed record PageSpec(int Page, string Etag, int Count, int Skip = 0, Dictionary<int, int[]>? Faces = null);
+sealed record PageSpec(int Page, string Etag, int Count, int Skip = 0);
 
 static class Sources
 {
@@ -141,10 +138,18 @@ sealed class Pixels
     public int Height { get; }
 
     /// <summary>表格的框線是深褐色；淡藍的水印與米色底都不會被當成線。</summary>
-    public bool Dark(int x, int y)
+    public bool Dark(int x, int y) => Luminance(x, y) < 110_000;
+
+    /// <summary>
+    /// 格線跟立繪卡之間的白底。水印的淡藍筆畫蓋在白底上也還是亮的，要算進來——
+    /// 只認純白的話，第 5、6 列那幾條被水印大圓弧劃過的縫會被當成卡。
+    /// </summary>
+    public bool Light(int x, int y) => Luminance(x, y) >= 150_000;
+
+    private int Luminance(int x, int y)
     {
         var p = _argb[y * Width + x];
-        return ((p >> 16) & 0xFF) * 299 + ((p >> 8) & 0xFF) * 587 + (p & 0xFF) * 114 < 110_000;
+        return ((p >> 16) & 0xFF) * 299 + ((p >> 8) & 0xFF) * 587 + (p & 0xFF) * 114;
     }
 }
 
@@ -159,15 +164,9 @@ readonly record struct Span(int Start, int End)
 /// <param name="Route">「線」欄。</param>
 /// <param name="Name">「名」欄。</param>
 /// <param name="Rows">每名隊友那一列的上下邊界，依頁面順序。</param>
-sealed record Layout(Span Portrait, Span Route, Span Name, IReadOnlyList<Span> Rows)
+/// <param name="Cards">每名隊友的立繪卡：圖示格扣掉格線內側那圈白縫，依頁面順序。</param>
+sealed record Layout(Span Portrait, Span Route, Span Name, IReadOnlyList<Span> Rows, IReadOnlyList<Rectangle> Cards)
 {
-    /// <summary>
-    /// 預設臉框：水平置中，中心在列頂往下 205px，邊長 236px。15 頁量下來多數臉的中心落在
-    /// 190–215 之間，頭大約 200px 高；236 的內切圓框得住整張臉又不會吃到隔壁欄。
-    /// manifest 每一列都寫了自己的框，這個只是新增一列時的起點。
-    /// </summary>
-    public int[] DefaultFace => [Portrait.Length / 2, 205, 236];
-
     public static Layout Detect(Pixels pixels, PageSpec page)
     {
         var body = DetectRows(pixels);
@@ -185,18 +184,23 @@ sealed record Layout(Span Portrait, Span Route, Span Name, IReadOnlyList<Span> R
         }
 
         static Span Between(Span left, Span right) => new(left.End + 1, right.Start - 1);
-        return new Layout(Between(lines[0], lines[1]), Between(lines[1], lines[2]), Between(lines[2], lines[3]), rows);
+        var portrait = Between(lines[0], lines[1]);
+        var cards = rows.Select(row => DetectCard(pixels, portrait, row)).ToList();
+        return new Layout(portrait, Between(lines[1], lines[2]), Between(lines[2], lines[3]), rows, cards);
     }
 
-    /// <summary>第 <paramref name="row"/> 名隊友（1 起算）的裁切正方形，夾在那一格圖示裡面。</summary>
-    public Rectangle Face(PageSpec page, int row)
+    /// <summary>
+    /// 第 <paramref name="row"/> 名隊友（1 起算）的裁切範圍：整張立繪卡，兩邊對稱修到剛好是成品的比例。
+    /// 卡幾乎都是 262×536，跟 122:250 差不到 1px，修掉的只是外框最外緣。第 15 頁後兩名的圖比格子矮，
+    /// 修的是左右兩側。
+    /// </summary>
+    public RectangleF Crop(int row)
     {
-        var cell = Rows[row - 1];
-        var spec = page.Faces?.GetValueOrDefault(row) ?? DefaultFace;
-        var size = Math.Min(spec[2], Math.Min(Portrait.Length, cell.Length));
-        var left = Math.Clamp(Portrait.Start + spec[0] - size / 2, Portrait.Start, Portrait.End + 1 - size);
-        var top = Math.Clamp(cell.Start + spec[1] - size / 2, cell.Start, cell.End + 1 - size);
-        return new Rectangle(left, top, size, size);
+        var card = Cards[row - 1];
+        var ratio = (float)Portraits.Width / Portraits.Height;
+        var width = Math.Min(card.Width, card.Height * ratio);
+        var height = width / ratio;
+        return new RectangleF(card.X + (card.Width - width) / 2, card.Y + (card.Height - height) / 2, width, height);
     }
 
     /// <summary>除錯用：左邊 700px 每一行在表身高度裡的深色比例。</summary>
@@ -218,8 +222,13 @@ sealed record Layout(Span Portrait, Span Route, Span Name, IReadOnlyList<Span> R
         Console.WriteLine();
     }
 
-    public string Describe(PageSpec page) =>
-        $"第 {page.Page:00} 頁：圖示 {Portrait}、線 {Route}、名 {Name}、列 {string.Join(" ", Rows)}";
+    public string Describe(PageSpec page)
+    {
+        var gaps = Rows.Zip(Cards, (row, card) =>
+            $"{card.Left - Portrait.Start}/{card.Top - row.Start}/{Portrait.End + 1 - card.Right}/{row.End + 1 - card.Bottom}");
+        return $"第 {page.Page:00} 頁：圖示 {Portrait}、線 {Route}、名 {Name}、列 {string.Join(" ", Rows)}\n" +
+            $"  白縫（左/上/右/下）{string.Join(" ", gaps)}";
+    }
 
     /// <summary>
     /// 橫線：詳情欄那一段九成以上是深色的像素列。兩條線之間要超過 300px 才算一列——
@@ -282,12 +291,43 @@ sealed record Layout(Span Portrait, Span Route, Span Name, IReadOnlyList<Span> R
 
         return lines;
     }
+
+    /// <summary>
+    /// 立繪卡跟格線之間隔著一圈白縫，縮圖時混進來，圓角外緣就會多一道白邊。從格子四邊往內掃，
+    /// 八成以上是白底的線都算縫。卡的外框是深色的，就算畫面上有白衣服蓋到邊，也蓋不到八成。
+    /// 第 15 頁後兩名的圖比格子矮，上下各空出三五十 px，一樣掃得掉。
+    /// </summary>
+    private static Rectangle DetectCard(Pixels pixels, Span columns, Span rows)
+    {
+        bool GapColumn(int x) => Share(rows, y => pixels.Light(x, y)) >= 0.8;
+        bool GapRow(int y) => Share(columns, x => pixels.Light(x, y)) >= 0.8;
+
+        int left = columns.Start, right = columns.End, top = rows.Start, bottom = rows.End;
+        while (left < right && GapColumn(left)) left++;
+        while (right > left && GapColumn(right)) right--;
+        while (top < bottom && GapRow(top)) top++;
+        while (bottom > top && GapRow(bottom)) bottom--;
+        return Rectangle.FromLTRB(left, top, right + 1, bottom + 1);
+    }
+
+    private static double Share(Span span, Func<int, bool> test)
+    {
+        var hits = 0;
+        for (var i = span.Start; i <= span.End; i++)
+        {
+            if (test(i)) hits++;
+        }
+
+        return (double)hits / span.Length;
+    }
 }
 
 static class Portraits
 {
-    /// <summary>頁面上是 56px 的圓，存三倍給高解析度螢幕。</summary>
-    public const int Size = 168;
+    /// <summary>頁面上照原尺寸放，一張立繪卡縮成 122×250。</summary>
+    public const int Width = 122;
+
+    public const int Height = 250;
 
     public static string FileName(int page, int row) => $"{page:00}-{row}.jpg";
 
@@ -300,16 +340,16 @@ static class Portraits
 
         for (var row = 1; row <= page.Count; row++)
         {
-            var face = layout.Face(page, row);
-            using var portrait = new Bitmap(Size, Size, PixelFormat.Format24bppRgb);
+            var crop = layout.Crop(row);
+            using var portrait = new Bitmap(Width, Height, PixelFormat.Format24bppRgb);
             using (var g = Graphics.FromImage(portrait))
             using (var edges = new ImageAttributes())
             {
                 Sheets.HighQuality(g);
-                // 不設的話縮圖時邊緣會混進框外的透明像素，四邊各多一圈灰
+                // 不設的話縮圖時邊緣會混進裁切框外的像素——這裡就是那圈白縫
                 edges.SetWrapMode(WrapMode.TileFlipXY);
-                g.DrawImage(source, new Rectangle(0, 0, Size, Size),
-                    face.X, face.Y, face.Width, face.Height, GraphicsUnit.Pixel, edges);
+                g.DrawImage(source, new Rectangle(0, 0, Width, Height),
+                    crop.X, crop.Y, crop.Width, crop.Height, GraphicsUnit.Pixel, edges);
             }
 
             portrait.Save(Path.Combine(directory, FileName(page.Page, row)), jpeg, quality);
@@ -344,6 +384,9 @@ static class Sheets
 {
     private const string FontFamily = "Microsoft JhengHei";
 
+    /// <summary>頁面上 <c>.mate-portrait</c> 的圓角；檢查表照著畫，看的就是頁面上那個樣子。</summary>
+    private const int Radius = 12;
+
     public static void HighQuality(Graphics g)
     {
         g.InterpolationMode = InterpolationMode.HighQualityBicubic;
@@ -375,10 +418,10 @@ static class Sheets
         }
     }
 
-    /// <summary>一頁的圖示格原尺寸並排，畫上目前的裁切框、內切圓與每 50px 的刻度，用來抓臉的座標。</summary>
+    /// <summary>一頁的圖示格原尺寸並排，畫上偵測到的裁切框：框要貼著立繪卡，不含外面那圈白縫。</summary>
     public static void Grid(Bitmap source, PageSpec page, Layout layout, string outDir)
     {
-        const int gap = 16, head = 44;
+        const int gap = 16, head = 32;
         var cellW = layout.Portrait.Length;
         var cellH = layout.Rows.Max(r => r.Length);
 
@@ -387,8 +430,7 @@ static class Sheets
         HighQuality(g);
         g.Clear(Color.White);
         using var font = new Font(FontFamily, 13f, GraphicsUnit.Pixel);
-        using var red = new Pen(Color.Red, 2f);
-        using var tick = new Pen(Color.RoyalBlue, 1f);
+        using var red = new Pen(Color.Red, 1f);
 
         for (var row = 1; row <= page.Count; row++)
         {
@@ -397,33 +439,18 @@ static class Sheets
             g.DrawImage(source, new Rectangle(x, head, cellW, cell.Length),
                 layout.Portrait.Start, cell.Start, cellW, cell.Length, GraphicsUnit.Pixel);
 
-            for (var d = 0; d < cell.Length; d += 50)
-            {
-                g.DrawLine(tick, x, head + d, x + 12, head + d);
-                g.DrawString(d.ToString(), font, Brushes.RoyalBlue, x + 13, head + d - 8);
-            }
-
-            for (var d = 50; d < cellW; d += 50)
-            {
-                g.DrawLine(tick, x + d, head, x + d, head + 12);
-            }
-
-            var face = layout.Face(page, row);
-            var box = new Rectangle(x + face.X - layout.Portrait.Start, head + face.Y - cell.Start, face.Width, face.Height);
-            g.DrawRectangle(red, box);
-            g.DrawEllipse(red, box);
-
-            var dx = face.X - layout.Portrait.Start + face.Width / 2;
-            var dy = face.Y - cell.Start + face.Height / 2;
-            g.DrawString($"#{row}  [{dx}, {dy}, {face.Width}]", font, Brushes.Black, x, 10);
+            var crop = layout.Crop(row);
+            g.DrawRectangle(red, x + crop.X - layout.Portrait.Start, head + crop.Y - cell.Start, crop.Width, crop.Height);
+            g.DrawString($"#{row}  {crop.Width:0.#}×{crop.Height:0.#}", font, Brushes.Black, x, 10);
         }
 
         sheet.Save(Path.Combine(outDir, $"grid-{page.Page:00}.png"), ImageFormat.Png);
     }
 
     /// <summary>
-    /// 每名隊友一欄：原圖的圖示格（畫上裁切框）與「名」格並排，底下是 wwwroot 裡的成品套上頁面的圓，
-    /// 再底下是 Data/companions 登記在這一列的名字。三樣對得上，才算這張圖示沒切壞、沒放錯人。
+    /// 每名隊友一欄：原圖的圖示格（畫上裁切框）與「名」格並排，底下是 wwwroot 裡的成品照頁面上的樣子
+    /// （原尺寸、圓角），再底下是檔名、尺寸與 Data/companions 登記在這一列的名字。
+    /// 三樣對得上、尺寸沒變紅，才算這張立繪沒裁壞、沒放錯人。
     /// </summary>
     public static void Check(Bitmap source, PageSpec page, Layout layout, Paths paths)
     {
@@ -433,10 +460,10 @@ static class Sheets
         var cellW = (int)(layout.Portrait.Length * scale);
         var nameW = (int)(layout.Name.Length * scale);
         var cellH = (int)(layout.Rows.Max(r => r.Length) * scale);
-        var colW = Math.Max(cellW + 4 + nameW, Portraits.Size);
+        var colW = Math.Max(cellW + 4 + nameW, Portraits.Width);
 
         using var sheet = new Bitmap(
-            gap + page.Count * (colW + gap), gap + cellH + 12 + Portraits.Size + 12 + 56 + gap, PixelFormat.Format24bppRgb);
+            gap + page.Count * (colW + gap), gap + cellH + 12 + Portraits.Height + 12 + 56 + gap, PixelFormat.Format24bppRgb);
         using var g = Graphics.FromImage(sheet);
         HighQuality(g);
         g.Clear(Color.FromArgb(250, 245, 242));
@@ -454,32 +481,44 @@ static class Sheets
             var h = (int)(cell.Length * scale);
             g.DrawImage(source, new Rectangle(x, y, cellW, h),
                 layout.Portrait.Start, cell.Start, layout.Portrait.Length, cell.Length, GraphicsUnit.Pixel);
-            var face = layout.Face(page, row);
+            var crop = layout.Crop(row);
             g.DrawRectangle(red,
-                x + (face.X - layout.Portrait.Start) * scale, y + (face.Y - cell.Start) * scale,
-                face.Width * scale, face.Height * scale);
+                x + (crop.X - layout.Portrait.Start) * scale, y + (crop.Y - cell.Start) * scale,
+                crop.Width * scale, crop.Height * scale);
             g.DrawImage(source, new Rectangle(x + cellW + 4, y, nameW, h),
                 layout.Name.Start, cell.Start, layout.Name.Length, cell.Length, GraphicsUnit.Pixel);
 
             y += cellH + 12;
-            var circle = new Rectangle(x, y, Portraits.Size, Portraits.Size);
-            using (var shipped = new Bitmap(Path.Combine(paths.Portraits, Portraits.FileName(page.Page, row))))
-            using (var clip = new GraphicsPath())
+            var frame = new Rectangle(x, y, Portraits.Width, Portraits.Height);
+            using var shipped = new Bitmap(Path.Combine(paths.Portraits, Portraits.FileName(page.Page, row)));
+            using (var clip = RoundedRectangle(frame, Radius))
             {
-                clip.AddEllipse(circle);
                 g.SetClip(clip);
-                g.DrawImage(shipped, circle);
+                g.DrawImage(shipped, frame);
                 g.ResetClip();
+                g.DrawPath(rim, clip);
             }
 
-            g.DrawEllipse(rim, circle);
-
-            y += Portraits.Size + 12;
-            g.DrawString(Portraits.FileName(page.Page, row), small, Brushes.Gray, x, y);
+            y += Portraits.Height + 12;
+            var sized = shipped.Width == Portraits.Width && shipped.Height == Portraits.Height;
+            g.DrawString($"{Portraits.FileName(page.Page, row)}  {shipped.Width}×{shipped.Height}",
+                small, sized ? Brushes.Gray : Brushes.Red, x, y);
             var name = names.GetValueOrDefault(row);
             g.DrawString(name ?? "（資料裡沒有這一列）", font, name is null ? Brushes.Red : Brushes.Black, x, y + 20);
         }
 
         sheet.Save(Path.Combine(paths.Out, $"check-{page.Page:00}.png"), ImageFormat.Png);
+    }
+
+    private static GraphicsPath RoundedRectangle(Rectangle box, int radius)
+    {
+        var d = radius * 2;
+        var path = new GraphicsPath();
+        path.AddArc(box.Left, box.Top, d, d, 180, 90);
+        path.AddArc(box.Right - d, box.Top, d, d, 270, 90);
+        path.AddArc(box.Right - d, box.Bottom - d, d, d, 0, 90);
+        path.AddArc(box.Left, box.Bottom - d, d, d, 90, 90);
+        path.CloseFigure();
+        return path;
     }
 }

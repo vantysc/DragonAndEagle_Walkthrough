@@ -39,3 +39,14 @@ export function keepInView(target: Element, container: Element, settleMs = 4000)
 
   return stop
 }
+
+/**
+ * 在容器裡找 id 剛好是 `id` 的那個元素。搜尋結果連過去時用 `#摘星手` 指名是哪一筆。
+ *
+ * 不拼成 `#${id}` 丟給 querySelector：id 是資料裡的名字，帶到標點或數字開頭就是不合法的
+ * 選擇器，而 jsdom 沒有 `CSS.escape` 可以跳脫。也不用 `document.getElementById`——測試裡的
+ * 元件沒有掛進文件，找不到。
+ */
+export function findAnchor(container: Element, id: string): Element | null {
+  return Array.from(container.querySelectorAll('[id]')).find((el) => el.id === id) ?? null
+}

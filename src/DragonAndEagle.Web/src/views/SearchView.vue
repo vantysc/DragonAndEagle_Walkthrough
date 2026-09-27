@@ -111,9 +111,15 @@ const toArticle = (article: number) => ({
   query: carry(),
 })
 
-const toWuxue = computed(() => ({ name: 'wuxue' as const, query: carry() }))
-const toCompanions = computed(() => ({ name: 'companions' as const, query: carry() }))
-const toLoadout = computed(() => ({ name: 'loadout' as const, query: carry() }))
+/**
+ * 連去整理過的那三頁時，#名字 指名是哪一筆，落地的那一頁才捲得到它那一格。
+ *
+ * 光帶 ?q= 不夠：那一頁只會捲到第一個命中處。查「大黃狗」時配裝表有好幾件的說明寫著牠，
+ * 點銅鈴鐺卻落在排在前面的另一件上——看起來就是沒跳過去。
+ */
+const toWuxue = (id: string) => ({ name: 'wuxue' as const, query: carry(), hash: `#${id}` })
+const toCompanions = (id: string) => ({ name: 'companions' as const, query: carry(), hash: `#${id}` })
+const toLoadout = (id: string) => ({ name: 'loadout' as const, query: carry(), hash: `#${id}` })
 
 /**
  * 稱號跟身份併成一行。查「鬼手」命中的是朱謙——名字裡沒有那兩個字，
@@ -171,7 +177,7 @@ const whoIs = (row: CompanionRow) =>
           <ul class="hit-list">
             <li v-for="row in results.wuxue" :key="row.entry.id" class="hit hit-kit">
               <p class="kit-head">
-                <RouterLink class="kit-name" :to="toWuxue">{{ row.entry.id }}</RouterLink>
+                <RouterLink class="kit-name" :to="toWuxue(row.entry.id)">{{ row.entry.id }}</RouterLink>
                 <span class="tag tag-req">{{ row.entry.category }}</span>
                 <span v-if="row.entry.stars" class="tag">★{{ row.entry.stars }}</span>
                 <span v-if="row.recommended" class="tag tag-good">攻略推薦</span>
@@ -190,7 +196,9 @@ const whoIs = (row: CompanionRow) =>
           <ul class="hit-list">
             <li v-for="row in results.companions" :key="row.entry.id" class="hit hit-kit">
               <p class="kit-head">
-                <RouterLink class="kit-name" :to="toCompanions">{{ row.entry.id }}</RouterLink>
+                <RouterLink class="kit-name" :to="toCompanions(row.entry.id)">{{
+                  row.entry.id
+                }}</RouterLink>
                 <span v-for="known in row.entry.routes" :key="known" class="tag tag-route">
                   {{ known }}
                 </span>
@@ -211,7 +219,9 @@ const whoIs = (row: CompanionRow) =>
           <ul class="hit-list">
             <li v-for="entry in results.loadout" :key="entry.item.id" class="hit hit-kit">
               <p class="kit-head">
-                <RouterLink class="kit-name" :to="toLoadout">{{ entry.item.id }}</RouterLink>
+                <RouterLink class="kit-name" :to="toLoadout(entry.item.id)">{{
+                  entry.item.id
+                }}</RouterLink>
                 <span class="tag tag-req">{{ entry.item.category }}</span>
                 <span v-if="entry.item.endgame" class="tag tag-good">帶到最後</span>
               </p>

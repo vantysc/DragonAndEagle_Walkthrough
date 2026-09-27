@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { keepInView } from './keepInView'
+import { findAnchor, keepInView } from './keepInView'
 
 /** jsdom 沒有 ResizeObserver，自己接一個假的，好手動觸發「版面又動了」。 */
 function fakeResizeObserver() {
@@ -89,5 +89,36 @@ describe('捲過去而且待得住', () => {
     keepInView(el, container)()
 
     expect(observer.watching).toBe(0)
+  })
+})
+
+describe('照 id 找指名的那一筆', () => {
+  function rows(...ids: string[]) {
+    const container = document.createElement('tbody')
+    for (const id of ids) {
+      const tr = document.createElement('tr')
+      tr.id = id
+      container.append(tr)
+    }
+
+    return container
+  }
+
+  it('找得到中文名字，而且不用先掛進文件', () => {
+    const container = rows('細斟北斗劍法', '摘星手')
+
+    expect(findAnchor(container, '摘星手')).toBe(container.lastElementChild)
+  })
+
+  it('拼不成選擇器的名字也找得到', () => {
+    // 數字開頭、帶 #：直接拼成 `#${id}` 丟給 querySelector 會丟例外
+    const container = rows('3號', '鬼手#2')
+
+    expect(findAnchor(container, '3號')).toBe(container.firstElementChild)
+    expect(findAnchor(container, '鬼手#2')).toBe(container.lastElementChild)
+  })
+
+  it('沒有這一筆就回 null，不亂指別人', () => {
+    expect(findAnchor(rows('摘星手'), '摘星')).toBeNull()
   })
 })
