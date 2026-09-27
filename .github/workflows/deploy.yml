@@ -71,8 +71,17 @@ jobs:
           package: publish
           clean: true
 
-      # F1 沒有 Always On，部署後這一次冷啟動要幾十秒，所以重試。這步紅了就代表站根本
-      # 沒起來，不必等人手動去點——失敗原因去 Web App 的「記錄資料流」看。
+      # F1 沒有 Always On，新版要等到第一個請求才會啟動；叫醒它，程式內的保持清醒計時器才會開始跑。
+      # 印出的秒數約等於冷啟動時間。5 分鐘內都叫不醒就讓部署失敗，代表新版沒有起來。
+      - name: 叫醒後端
+        run: >-
+          curl --fail --silent --show-error --max-time 90
+          --retry 10 --retry-delay 10 --retry-max-time 300 --retry-all-errors
+          -o /dev/null -w '%{http_code} %{time_total}s\n'
+          "$SITE_URL/api/health"
+
+      # 冷啟動上一步已經等過了，重試留著當保險。這步紅了就代表站根本沒起來，不必等人
+      # 手動去點——失敗原因去 Web App 的「記錄資料流」看。
       - name: 冒煙測試
         run: curl --fail --show-error --retry 10 --retry-all-errors --retry-delay 15 "$SITE_URL/api/vocabulary"
 

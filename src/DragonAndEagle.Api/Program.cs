@@ -6,6 +6,7 @@ using System.Text.Json.Serialization;
 using System.Text.Unicode;
 using DragonAndEagle.Api.Contracts;
 using DragonAndEagle.Api.Data;
+using DragonAndEagle.Api.Hosting;
 using DragonAndEagle.Api.Models;
 using DragonAndEagle.Api.Rules;
 using Microsoft.AspNetCore.ResponseCompression;
@@ -63,6 +64,12 @@ builder.Services.AddSingleton<RequirementEvaluator>();
 builder.Services.AddSingleton<DeferralRule>();
 builder.Services.AddSingleton<LoadoutAdvisor>();
 builder.Services.AddSingleton<GuideSearch>();
+
+// F1 沒有 Always On，閒置 20 分鐘就被卸載。程式每 15 分鐘從公開網址打自己的 /api/health，
+// 讓平台一直看到有流量——細節與限制見 KeepAliveService。
+builder.Services.AddHealthChecks();
+builder.Services.AddHttpClient();
+builder.Services.AddHostedService<KeepAliveService>();
 
 var app = builder.Build();
 
@@ -246,6 +253,11 @@ app.MapPost("/api/plan", (
         ]);
 })
     .WithName("GetPlan");
+
+// 保持清醒的自我呼叫與部署後 CI 的叫醒都打這裡。沒有登記任何檢查項目，所以只回 Healthy，
+// 不碰攻略資料、不用登入。資料在開頭取 GuideDataset 時就驗過了，驗不過的那一版走不到
+// app.Run()，這裡也就不會回 200。
+app.MapHealthChecks("/api/health");
 
 // 前端是 SPA：直接開 /articles/1 或在那頁按重新整理時，後端沒有這條路由，
 // 要把 index.html 送回去讓 vue-router 自己接手。
