@@ -209,6 +209,18 @@ describe('武學列表', () => {
     expect(listed(wrapper)).toEqual(['細斟北斗劍法'])
   })
 
+  it('「未實裝」只列未實裝的那些', async () => {
+    respondWith([
+      row(),
+      row({ id: '凌雁功', stars: null, power: null, implemented: false }, { stats: [] }),
+    ])
+
+    const wrapper = await render()
+
+    await checkbox(wrapper, '未實裝').setValue(true)
+    expect(listed(wrapper)).toEqual(['凌雁功'])
+  })
+
   it('點欄位標題排序，第三次回到原表順序', async () => {
     respondWith([
       row({ id: '甲劍法', page: 1, stars: 3 }),
@@ -324,7 +336,11 @@ describe('武學列表', () => {
 
     const wrapper = await render()
 
-    expect(wrapper.get('.eyebrow').text()).toBe('全 2 部・未實裝 1 部')
+    expect(wrapper.get('.eyebrow').text()).toBe('全 2 部・未實裝 1 部・列出 2 部')
+
+    // 「列出」跟著篩選跑，全部與未實裝是整份資料的數字，不動
+    await checkbox(wrapper, '未實裝').setValue(true)
+    expect(wrapper.get('.eyebrow').text()).toBe('全 2 部・未實裝 1 部・列出 1 部')
   })
 
   it('讀不到就說讀不到，不要留白畫面', async () => {

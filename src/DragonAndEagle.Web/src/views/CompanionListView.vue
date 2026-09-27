@@ -350,7 +350,7 @@ onUnmounted(() => stopScrolling())
               :class="{ 'is-target': row.entry.id === anchor }"
             >
               <td class="mate-col-portrait">
-                <!-- 路徑由頁碼與列號算出來，一個人不可能對到別人的圖。寬高照檔案原尺寸寫，圖還沒載進來版面就先佔好位子 -->
+                <!-- 路徑由頁碼與列號算出來，一個人不可能對到別人的圖。寬高寫的是顯示尺寸（檔案本身是兩倍），圖還沒載進來版面就先佔好位子 -->
                 <img
                   class="mate-portrait"
                   :src="`/${row.entry.portrait}`"

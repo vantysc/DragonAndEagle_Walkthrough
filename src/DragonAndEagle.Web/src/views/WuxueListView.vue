@@ -78,6 +78,7 @@ const category = ref<WuxueCategory | ''>('')
 const onlyRecommended = ref(false)
 const onlyHighStars = ref(false)
 const onlyLearnable = ref(false)
+const onlyUnimplemented = ref(false)
 
 /** 就地篩名稱，不動網址也不打 /api/search——這一頁的資料本來就全在手上了。 */
 const typed = ref('')
@@ -131,6 +132,7 @@ const filtered = computed(() =>
     // 未實裝那幾部的星級是 null，`?? 0` 讓它們跟著被篩掉——它們本來就沒有評價
     if (onlyHighStars.value && (row.entry.stars ?? 0) < 5) return false
     if (onlyLearnable.value && (!row.entry.implemented || row.stats.some(blocks))) return false
+    if (onlyUnimplemented.value && row.entry.implemented) return false
     if (typed.value.trim() && !row.entry.id.includes(typed.value.trim())) return false
 
     return true
@@ -254,8 +256,8 @@ onUnmounted(() => stopScrolling())
 <template>
   <section ref="page">
     <header class="page-head">
-      <!-- 數字由實際筆數算出來，不寫死：跟封面總表的 375／26 對不上就是謄漏了 -->
-      <p class="eyebrow">全 {{ all.length }} 部・未實裝 {{ unimplemented }} 部</p>
+      <!-- 數字由實際筆數算出來，不寫死：跟封面總表的 375／26 對不上就是謄漏了。「列出」跟著篩選跑，前兩個不動 -->
+      <p class="eyebrow">全 {{ all.length }} 部・未實裝 {{ unimplemented }} 部・列出 {{ shown.length }} 部</p>
       <h1>武學列表</h1>
       <p class="lede">
         全遊戲的劍法、功法與絕學都在這裡，包含攻略沒推薦的——想自己配就得看得到全部。
@@ -293,6 +295,10 @@ onUnmounted(() => stopScrolling())
         <label class="check-line">
           <input v-model="onlyLearnable" type="checkbox" />
           目前可學
+        </label>
+        <label class="check-line">
+          <input v-model="onlyUnimplemented" type="checkbox" />
+          未實裝
         </label>
 
         <span class="name-search">

@@ -191,8 +191,8 @@ sealed record Layout(Span Portrait, Span Route, Span Name, IReadOnlyList<Span> R
 
     /// <summary>
     /// 第 <paramref name="row"/> 名隊友（1 起算）的裁切範圍：整張立繪卡，兩邊對稱修到剛好是成品的比例。
-    /// 卡幾乎都是 262×536，跟 122:250 差不到 1px，修掉的只是外框最外緣。第 15 頁後兩名的圖比格子矮，
-    /// 修的是左右兩側。
+    /// 卡幾乎都是 262×536，跟 122:250 差不到 1px，修掉的只是外框最外緣；縮成 244×500 仍是縮小。
+    /// 第 15 頁後兩名的圖比格子矮，修的是左右兩側，而且原圖比成品小，成品是放大出來的。
     /// </summary>
     public RectangleF Crop(int row)
     {
@@ -324,10 +324,18 @@ sealed record Layout(Span Portrait, Span Route, Span Name, IReadOnlyList<Span> R
 
 static class Portraits
 {
-    /// <summary>頁面上照原尺寸放，一張立繪卡縮成 122×250。</summary>
-    public const int Width = 122;
+    /// <summary>頁面上 <c>.mate-portrait</c> 的尺寸：一張立繪卡擺成 122×250。</summary>
+    public const int DisplayWidth = 122;
 
-    public const int Height = 250;
+    public const int DisplayHeight = 250;
+
+    /// <summary>檔案存兩倍，高解析度螢幕上一個像素對一個像素，不會糊。</summary>
+    public const int Scale = 2;
+
+    /// <summary>檔案本身的尺寸，244×500。</summary>
+    public const int Width = DisplayWidth * Scale;
+
+    public const int Height = DisplayHeight * Scale;
 
     public static string FileName(int page, int row) => $"{page:00}-{row}.jpg";
 
@@ -449,7 +457,7 @@ static class Sheets
 
     /// <summary>
     /// 每名隊友一欄：原圖的圖示格（畫上裁切框）與「名」格並排，底下是 wwwroot 裡的成品照頁面上的樣子
-    /// （原尺寸、圓角），再底下是檔名、尺寸與 Data/companions 登記在這一列的名字。
+    /// （縮回顯示尺寸、圓角），再底下是檔名、檔案尺寸與 Data/companions 登記在這一列的名字。
     /// 三樣對得上、尺寸沒變紅，才算這張立繪沒裁壞、沒放錯人。
     /// </summary>
     public static void Check(Bitmap source, PageSpec page, Layout layout, Paths paths)
@@ -460,10 +468,11 @@ static class Sheets
         var cellW = (int)(layout.Portrait.Length * scale);
         var nameW = (int)(layout.Name.Length * scale);
         var cellH = (int)(layout.Rows.Max(r => r.Length) * scale);
-        var colW = Math.Max(cellW + 4 + nameW, Portraits.Width);
+        var colW = Math.Max(cellW + 4 + nameW, Portraits.DisplayWidth);
 
         using var sheet = new Bitmap(
-            gap + page.Count * (colW + gap), gap + cellH + 12 + Portraits.Height + 12 + 56 + gap, PixelFormat.Format24bppRgb);
+            gap + page.Count * (colW + gap), gap + cellH + 12 + Portraits.DisplayHeight + 12 + 56 + gap,
+            PixelFormat.Format24bppRgb);
         using var g = Graphics.FromImage(sheet);
         HighQuality(g);
         g.Clear(Color.FromArgb(250, 245, 242));
@@ -489,7 +498,7 @@ static class Sheets
                 layout.Name.Start, cell.Start, layout.Name.Length, cell.Length, GraphicsUnit.Pixel);
 
             y += cellH + 12;
-            var frame = new Rectangle(x, y, Portraits.Width, Portraits.Height);
+            var frame = new Rectangle(x, y, Portraits.DisplayWidth, Portraits.DisplayHeight);
             using var shipped = new Bitmap(Path.Combine(paths.Portraits, Portraits.FileName(page.Page, row)));
             using (var clip = RoundedRectangle(frame, Radius))
             {
@@ -499,7 +508,8 @@ static class Sheets
                 g.DrawPath(rim, clip);
             }
 
-            y += Portraits.Height + 12;
+            y += Portraits.DisplayHeight + 12;
+            // 比的是檔案本身，不是畫出來的框——框永遠是顯示尺寸，檔案縮水了在這裡看不出來
             var sized = shipped.Width == Portraits.Width && shipped.Height == Portraits.Height;
             g.DrawString($"{Portraits.FileName(page.Page, row)}  {shipped.Width}×{shipped.Height}",
                 small, sized ? Brushes.Gray : Brushes.Red, x, y);
