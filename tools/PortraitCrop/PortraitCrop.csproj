@@ -4,7 +4,7 @@
        所以刻意不放進 DragonAndEagle.slnx：CI 是 ubuntu，建置與測試都碰不到這裡。 -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <TargetFramework>net10.0-windows</TargetFramework>
+    <TargetFramework>net11.0-windows</TargetFramework>
     <UseWindowsForms>true</UseWindowsForms>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>

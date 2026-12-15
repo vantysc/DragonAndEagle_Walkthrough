@@ -72,7 +72,7 @@ public class ShippedGuideDataTests
         Assert.Multiple(() =>
         {
             Assert.That(article01, Is.Not.Empty);
-            Assert.That(article01, Has.All.Matches<GuideEvent>(e => e.Region == "荊襄"));
+            Assert.That(article01, Has.All.Matches<GuideEvent>(e => e!.Region == "荊襄"));
             Assert.That(Dataset.Events.Select(e => e.Id), Is.Unique);
         });
     }
@@ -346,7 +346,7 @@ public class ShippedGuideDataTests
             .ToList();
 
         Assert.That(reunion, Has.Count.GreaterThanOrEqualTo(8), "隊友找回那一段沒謄進來");
-        Assert.That(reunion, Has.All.Matches<GuideEvent>(e => e.Missable));
+        Assert.That(reunion, Has.All.Matches<GuideEvent>(e => e!.Missable));
     }
 
     [Test]
@@ -364,7 +364,7 @@ public class ShippedGuideDataTests
         Assert.That(joins, Has.Count.EqualTo(2), "第 11 篇有兩個選項會當場入幫：自己當幫主與直接加入");
         Assert.That(
             joins,
-            Has.All.Matches<GuideChoice>(c => c.Locks.Contains("大黃狗歸隊")),
+            Has.All.Matches<GuideChoice>(c => c!.Locks.Contains("大黃狗歸隊")),
             "鎖掉 a10-36 卻沒說大黃狗拿不到，玩家在收穫那一欄就看不到損失");
     }
 
@@ -402,7 +402,7 @@ public class ShippedGuideDataTests
         Assert.That(risers.Select(e => e.MoralityAfter), Is.EqualTo(new int?[] { 27, 28, 29, 30, 31 }));
         Assert.That(
             risers,
-            Has.All.Matches<GuideEvent>(e => e.Missable),
+            Has.All.Matches<GuideEvent>(e => e!.Missable),
             "道德窗口過了就沒了，每一筆都要標 missable");
     }
 
@@ -458,7 +458,7 @@ public class ShippedGuideDataTests
         Assert.Multiple(() =>
         {
             Assert.That(risers.Select(e => e.MoralityAfter), Is.EqualTo(new int?[] { 32, 33, 34 }));
-            Assert.That(risers, Has.All.Matches<GuideEvent>(e => e.Missable), "推道德的選擇都是錯過就沒了");
+            Assert.That(risers, Has.All.Matches<GuideEvent>(e => e!.Missable), "推道德的選擇都是錯過就沒了");
         });
     }
 
@@ -472,7 +472,7 @@ public class ShippedGuideDataTests
         Assert.That(bloodPool, Has.Count.EqualTo(7), "霹靂狂刀、天山神芒，加上血池的一個特性與四本蒲團武學");
         Assert.That(
             bloodPool.Where(i => i.FromEvent == "a13-47").ToList(),
-            Has.All.Matches<LoadoutItem>(i => i.Requires.Any(r => Requirement.Parse(r).Stat == StatNames.Morality)),
+            Has.All.Matches<LoadoutItem>(i => i!.Requires.Any(r => Requirement.Parse(r).Stat == StatNames.Morality)),
             "血池那五件都要標出道德門檻，不然玩家會以為順路就拿得到");
     }
 
@@ -550,7 +550,7 @@ public class ShippedGuideDataTests
                 "東書線從入門三書到退門共 17 件（分歧點 a15-24 本身不算）");
             Assert.That(
                 article15,
-                Has.None.Matches<GuideEvent>(e => e.Routes.Count > 1),
+                Has.None.Matches<GuideEvent>(e => e!.Routes.Count > 1),
                 "第 15 篇的兩條線互斥，沒有一筆同時屬於兩條");
         });
     }
@@ -586,7 +586,7 @@ public class ShippedGuideDataTests
                 "小江東線從當幫主到退門共 19 件（分歧點 a16-32 本身不算）");
             Assert.That(
                 article16,
-                Has.None.Matches<GuideEvent>(e => e.Routes.Count > 1),
+                Has.None.Matches<GuideEvent>(e => e!.Routes.Count > 1),
                 "第 16 篇的兩條線互斥，沒有一筆同時屬於兩條");
         });
     }
@@ -603,10 +603,10 @@ public class ShippedGuideDataTests
         Assert.Multiple(() =>
         {
             Assert.That(beforeJoining, Has.Count.EqualTo(2));
-            Assert.That(beforeJoining, Has.All.Matches<GuideEvent>(e => e.Missable));
+            Assert.That(beforeJoining, Has.All.Matches<GuideEvent>(e => e!.Missable));
             Assert.That(
                 beforeJoining,
-                Has.All.Matches<GuideEvent>(e => e.Order < 7590),
+                Has.All.Matches<GuideEvent>(e => e!.Order < 7590),
                 "兩件都要排在拜入少林（a16-04）之前，玩家才來得及做");
         });
     }
@@ -668,7 +668,7 @@ public class ShippedGuideDataTests
             Assert.That(yanpo.Order, Is.LessThan(ending.Order));
             Assert.That(
                 new[] { signUp, yanpo, ending },
-                Has.All.Matches<GuideEvent>(e => e.Missable),
+                Has.All.Matches<GuideEvent>(e => e!.Missable),
                 "三筆都是錯過就沒了");
         });
     }
@@ -899,7 +899,7 @@ public class ShippedGuideDataTests
             Assert.That(branches[0].Event.Id, Is.EqualTo("a14-25"));
             Assert.That(
                 Dataset.Events.Where(e => e.Routes.Contains("破廟線")).ToList(),
-                Has.All.Matches<GuideEvent>(e => e.Order > branches[0].Event.Order),
+                Has.All.Matches<GuideEvent>(e => e!.Order > branches[0].Event.Order),
                 "破廟線專屬的事件都要排在分歧之後");
         });
     }
@@ -945,7 +945,7 @@ public class ShippedGuideDataTests
             .Select(id => Dataset.Events.Single(e => e.Id == id))
             .ToList();
 
-        Assert.That(oneWay, Has.All.Matches<GuideEvent>(e => e.Missable));
+        Assert.That(oneWay, Has.All.Matches<GuideEvent>(e => e!.Missable));
         Assert.That(
             Dataset.Events.Single(e => e.Id == "a14-10").Warning,
             Does.Contain("再也進不來"));
@@ -973,7 +973,7 @@ public class ShippedGuideDataTests
 
         Assert.That(
             creation,
-            Has.All.Matches<GuideEvent>(e => e.Order < firstRegionEvent.Order));
+            Has.All.Matches<GuideEvent>(e => e!.Order < firstRegionEvent.Order));
     }
 
     [Test]
@@ -1039,7 +1039,7 @@ public class ShippedGuideDataTests
         Assert.Multiple(() =>
         {
             Assert.That(articles!.Select(a => a.Number), Is.EqualTo(Enumerable.Range(0, 22)));
-            Assert.That(articles, Has.All.Matches<ArticleSummary>(a => !string.IsNullOrWhiteSpace(a.Title)));
+            Assert.That(articles, Has.All.Matches<ArticleSummary>(a => !string.IsNullOrWhiteSpace(a!.Title)));
         });
     }
 
@@ -1232,7 +1232,7 @@ public class ShippedGuideDataTests
         {
             Assert.That(entries!.Select(e => e.Item.Id), Is.Unique);
             Assert.That(entries, Has.All.Matches<LoadoutEntry>(
-                e => !string.IsNullOrWhiteSpace(e.SourceTitle) && e.SourceArticle >= 0));
+                e => !string.IsNullOrWhiteSpace(e!.SourceTitle) && e.SourceArticle >= 0));
             Assert.That(entries.Where(e => e.Item.Endgame), Is.Not.Empty, "終局配置表是空的");
         });
     }
@@ -1334,7 +1334,7 @@ public class ShippedGuideDataTests
 
             // 拆完不能少東西：兩堆加起來就是原文那幾條
             Assert.That(rows, Has.All.Matches<WuxueRow>(
-                r => r.Stats.Count + r.Notes.Count == r.Entry.Requires.Count));
+                r => r!.Stats.Count + r.Notes.Count == r.Entry.Requires.Count));
 
             Assert.That(rows.SelectMany(r => r.Stats), Is.Not.Empty, "沒有任何條件解析得出來");
             Assert.That(rows.Any(r => r.Recommended), Is.True, "攻略推薦的標整排都沒有");
@@ -1476,7 +1476,7 @@ public class ShippedGuideDataTests
             Assert.That(
                 rows.SelectMany(r => r.Joins),
                 Has.All.Matches<CompanionJoin>(j =>
-                    Dataset.FindEvent(j.EventId) is { } e && e.Title == j.EventTitle && e.Article == j.Article));
+                    Dataset.FindEvent(j!.EventId) is { } e && e.Title == j.EventTitle && e.Article == j.Article));
 
             Assert.That(
                 rows.Where(r => r.Entry.Recommend is not null && r.Recommend is null).Select(r => r.Entry.Id),
@@ -1647,7 +1647,7 @@ public class ShippedGuideDataTests
                 Dataset.Events
                     .Where(e => e.Routes.Contains("東書線"))
                     .Select(e => e.Id),
-                Has.All.Matches<string>(id => !visible.Contains(id)),
+                Has.All.Matches<string>(id => !visible.Contains(id!)),
                 "東書線專屬的事件一件都不該漏進來");
         });
     }
