@@ -13,6 +13,8 @@
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="11.0.1" />
     <!-- 同理：lib.e_sqlite3 2.1.11 以下有 GHSA-2m69-gcr7-jv3q（內嵌的 SQLite 本身有洞），2.1.12 已換新 -->
     <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="3.0.5" />
+    <!-- 原生 SQLite 本體跟到最新版，不等 bundle 改版 -->
+    <PackageReference Include="SQLite" Version="3.55.0" />
   </ItemGroup>
 
   <ItemGroup>

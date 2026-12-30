@@ -10,6 +10,6 @@
     "pipeline": "npm run fetch && npm run images && npm run convert"
   },
   "devDependencies": {
-    "opencc-js": "^1.0.5"
+    "opencc-js": "^1.4.2"
   }
 }
