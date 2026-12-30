@@ -7,7 +7,7 @@ namespace DragonAndEagle.Api.Data;
 /// 整份攻略資料。啟動時讀進來就不再變動。
 /// </summary>
 /// <remarks>
-/// 攻略資料是唯讀的外部 JSON，玩家進度才進 SQLite。兩者的生命週期完全不同：
+/// 攻略資料是唯讀的外部 JSON，玩家進度只存在瀏覽器的 localStorage。兩者的生命週期完全不同：
 /// 前者跟著版本一起發布，後者每個玩家一份。
 /// </remarks>
 public sealed record GuideDataset(
